@@ -2,7 +2,7 @@ import { monthOf } from "../domain/dates";
 import { createEntity } from "../domain/entity";
 import type { Habit } from "../domain/types";
 import { useCollection, useRepository } from "../storage/RepositoryContext";
-import { sortHabits } from "./HabitsEditor";
+import { sortHabits } from "../domain/sort";
 
 // ホームに出す「毎日の習慣」のチェック。今月何日できたかも一緒に見せる。
 

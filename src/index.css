@@ -238,3 +238,109 @@ button.check.on {
 .panel h3 {
   margin-top: 0;
 }
+
+textarea.paste {
+  font: inherit;
+  font-family: ui-monospace, monospace;
+  font-size: 0.8rem;
+  width: 100%;
+  min-height: 180px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  margin-bottom: 8px;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.error {
+  color: #d9480f;
+}
+
+.warn {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(240, 140, 0, 0.12);
+}
+
+.summary {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.axis-block {
+  border-left: 4px solid var(--muted);
+  padding-left: 12px;
+  margin: 20px 0;
+}
+
+.axis-block h3 {
+  margin-top: 0;
+}
+
+.goal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.goal.done .grow > div:first-child {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.goal.dropped {
+  opacity: 0.5;
+}
+
+.parent-goal {
+  font-size: 0.9rem;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px dashed var(--border);
+}
+
+.tag {
+  display: inline-block;
+  font-size: 0.75rem;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--border);
+  margin-right: 4px;
+}
+
+.final-goal {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.milestone {
+  margin: 8px 0;
+}
+
+.quarter {
+  margin: 6px 0 6px 12px;
+  font-size: 0.9rem;
+}
+
+.current > .tag {
+  background: var(--accent);
+  color: #fff;
+}
+
+.goal-link {
+  width: 100%;
+  text-align: left;
+  margin-bottom: 4px;
+}

@@ -1,19 +1,21 @@
 import { useState } from "react";
 import { daysLeftInMonth, formatDay, formatMonth, monthOf, today } from "../domain/dates";
 import { createEntity, touch } from "../domain/entity";
+import type { TabKey } from "../App";
 import type { Axis, MonthPlan, WorkLog } from "../domain/types";
 import { useCollection, useRepository } from "../storage/RepositoryContext";
-import { sortAxes } from "./AxesEditor";
+import { sortAxes } from "../domain/sort";
 import { HabitsToday } from "./HabitsToday";
 
 // ホーム（今日）。毎日開く画面なので「記録が数秒で終わる」ことを最優先にする。
 // 軸ごとに1タップで「この日やった」を付け外しでき、今月の回数／目標回数が見える。
 
-export function HomeScreen({ onOpenSettings }: { onOpenSettings: () => void }) {
+export function HomeScreen({ onOpen }: { onOpen: (tab: TabKey) => void }) {
   const repo = useRepository();
   const axes = sortAxes(useCollection("axes"));
   const logs = useCollection("workLogs") ?? [];
   const plans = useCollection("monthPlans") ?? [];
+  const goals = useCollection("monthlyGoals") ?? [];
   const [date, setDate] = useState(today());
   const [editingTargets, setEditingTargets] = useState(false);
 
@@ -35,7 +37,7 @@ export function HomeScreen({ onOpenSettings }: { onOpenSettings: () => void }) {
       <section>
         <h2>今日</h2>
         <p className="hint">まず、並行して進めたい分野（軸）を設定で作ってください。</p>
-        <button onClick={onOpenSettings}>設定を開く</button>
+        <button onClick={() => onOpen("settings")}>設定を開く</button>
       </section>
     );
   }
@@ -90,6 +92,17 @@ export function HomeScreen({ onOpenSettings }: { onOpenSettings: () => void }) {
         {formatMonth(month)}・残り{daysLeftInMonth(date)}日
         {plan && `・あと${remaining(plan, axes, monthLogs)}回`}
       </p>
+
+      {(() => {
+        // 回数だけで終わらないよう、今月の目標の達成状況もホームに出す。
+        const g = goals.filter((x) => x.month === month && x.status !== "dropped");
+        if (g.length === 0) return null;
+        return (
+          <button className="goal-link" onClick={() => onOpen("goals")}>
+            今月の目標 達成 {g.filter((x) => x.status === "done").length} / {g.length} →
+          </button>
+        );
+      })()}
 
       <HabitsToday date={date} />
 

@@ -1,11 +1,11 @@
 import { useState } from "react";
+import { AXIS_COLORS } from "../domain/axisColors";
 import { createEntity, touch } from "../domain/entity";
 import type { Axis } from "../domain/types";
+import { sortAxes } from "../domain/sort";
 import { useCollection, useRepository } from "../storage/RepositoryContext";
 
 // 軸の管理。軸の名前・色・数・並び順は、すべてユーザーが決める。
-
-const PALETTE = ["#e8590c", "#2f9e44", "#1c7ed6", "#9c36b5", "#f08c00", "#0c8599", "#c2255c"];
 
 export function AxesEditor() {
   const repo = useRepository();
@@ -20,7 +20,7 @@ export function AxesEditor() {
     await repo.axes.put(
       createEntity({
         name: trimmed,
-        color: PALETTE[axes.length % PALETTE.length],
+        color: AXIS_COLORS[axes.length % AXIS_COLORS.length],
         order: axes.length === 0 ? 0 : axes[axes.length - 1].order + 1,
       }),
     );
@@ -86,8 +86,4 @@ export function AxesEditor() {
       </form>
     </div>
   );
-}
-
-export function sortAxes(axes: Axis[] | undefined): Axis[] {
-  return [...(axes ?? [])].sort((a, b) => a.order - b.order);
 }

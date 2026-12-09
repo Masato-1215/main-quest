@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createEntity, touch } from "../domain/entity";
 import type { Habit } from "../domain/types";
+import { sortHabits } from "../domain/sort";
 import { useCollection, useRepository } from "../storage/RepositoryContext";
 
 // 毎日の習慣の管理（例：英語 30分）。軸とは別に、毎日チェックするもの。
@@ -90,8 +91,4 @@ export function HabitsEditor() {
       </form>
     </div>
   );
-}
-
-export function sortHabits(habits: Habit[] | undefined): Habit[] {
-  return [...(habits ?? [])].filter((h) => h.active).sort((a, b) => a.order - b.order);
 }

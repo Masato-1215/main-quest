@@ -1,5 +1,8 @@
 import { useState } from "react";
+import { GoalsScreen } from "./screens/GoalsScreen";
 import { HomeScreen } from "./screens/HomeScreen";
+import { ImportScreen } from "./screens/ImportScreen";
+import { RoadmapScreen } from "./screens/RoadmapScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 
 // 画面の切り替え。スマホで片手で押せるよう、下にタブを並べる。
@@ -13,32 +16,28 @@ const TABS = [
   { key: "settings", label: "設定" },
 ] as const;
 
-type TabKey = (typeof TABS)[number]["key"];
+export type TabKey = (typeof TABS)[number]["key"];
 
 export default function App() {
   const [tab, setTab] = useState<TabKey>("home");
 
+  function open(next: TabKey) {
+    setTab(next);
+    window.scrollTo(0, 0);
+  }
+
   return (
     <div className="app">
       <main className="content">
-        {tab === "home" ? (
-          <HomeScreen onOpenSettings={() => setTab("settings")} />
-        ) : tab === "settings" ? (
-          <SettingsScreen />
-        ) : (
-          <section>
-            <h2>{TABS.find((t) => t.key === tab)?.label}</h2>
-            <p className="hint">この画面はこれから作ります。</p>
-          </section>
-        )}
+        {tab === "home" && <HomeScreen onOpen={open} />}
+        {tab === "goals" && <GoalsScreen onOpenImport={() => open("import")} />}
+        {tab === "roadmap" && <RoadmapScreen onOpenImport={() => open("import")} />}
+        {tab === "import" && <ImportScreen onDone={(kind) => open(kind === "roadmap" ? "roadmap" : "goals")} />}
+        {tab === "settings" && <SettingsScreen />}
       </main>
       <nav className="tabs">
         {TABS.map((t) => (
-          <button
-            key={t.key}
-            className={t.key === tab ? "active" : undefined}
-            onClick={() => setTab(t.key)}
-          >
+          <button key={t.key} className={t.key === tab ? "active" : undefined} onClick={() => open(t.key)}>
             {t.label}
           </button>
         ))}
