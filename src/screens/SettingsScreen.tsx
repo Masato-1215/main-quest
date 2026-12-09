@@ -3,6 +3,9 @@ import { exportBackup, importBackup } from "../storage/backup";
 import { useRepository } from "../storage/RepositoryContext";
 import { AxesEditor } from "./AxesEditor";
 import { HabitsEditor } from "./HabitsEditor";
+import { TrainingsEditor } from "./TrainingsEditor";
+import { PixelIcon } from "../ui/PixelIcon";
+import { W } from "../ui/words";
 
 // 設定画面：軸と毎日の習慣の管理、全データの書き出し／読み込み。
 
@@ -20,7 +23,7 @@ export function SettingsScreen() {
     a.download = `main-quest-backup-${backup.exportedAt.slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    setMessage("書き出しました。");
+    setMessage("セーブデータを書き出しました。");
   }
 
   async function handleImport(file: File) {
@@ -35,14 +38,25 @@ export function SettingsScreen() {
 
   return (
     <section>
-      <h2>設定</h2>
-      <h3>軸</h3>
-      <p className="hint">並行して進める分野です。ホームで、軸ごとに作業した日を記録します。</p>
+      <h2>
+        <PixelIcon name="gear" color="var(--gold)" size={24} /> {W.menu}
+      </h2>
+      <h3>
+        <PixelIcon name="sword" /> {W.axis}
+      </h3>
+      <p className="hint">並行して進める分野です（例：作家・個人開発・本業）。{W.home}で、{W.axis}ごとに{W.session}した日を記録します。</p>
       <AxesEditor />
-      <h3>毎日の習慣</h3>
-      <p className="hint">軸とは別に、毎日チェックするものです（例：英語 30分）。</p>
+      <h3>
+        <PixelIcon name="star" /> {W.habit}
+      </h3>
+      <p className="hint">{W.axis}とは別に、毎日こなす任務です（例：英語 30分）。</p>
       <HabitsEditor />
-      <h3>バックアップ</h3>
+      <h3>
+        <PixelIcon name="dumbbell" /> {W.training}
+      </h3>
+      <p className="hint">目標には直接つながらないけれど、自分を強くするもの。積むと{W.stat}が上がります。</p>
+      <TrainingsEditor />
+      <h3>{W.save}</h3>
       <p className="hint">
         データはこの端末の中だけに保存されています。機種変更に備えて、ときどき書き出してください。
       </p>

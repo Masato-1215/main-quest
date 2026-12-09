@@ -1,23 +1,39 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { TabKey } from "../App";
 import { daysLeftInMonth, formatDay, formatMonth, monthOf, today } from "../domain/dates";
 import { createEntity, touch } from "../domain/entity";
-import type { TabKey } from "../App";
+import { axisExp, EXP, heroExp, levelOf, statsOf } from "../domain/progress";
+import { sortAxes } from "../domain/sort";
 import type { Axis, MonthPlan, WorkLog } from "../domain/types";
 import { useCollection, useRepository } from "../storage/RepositoryContext";
-import { sortAxes } from "../domain/sort";
+import { Gauge } from "../ui/Gauge";
+import { PixelIcon } from "../ui/PixelIcon";
+import { W } from "../ui/words";
+import { AxesEditor } from "./AxesEditor";
 import { HabitsToday } from "./HabitsToday";
+import { TrainingToday } from "./TrainingToday";
 
-// ホーム（今日）。毎日開く画面なので「記録が数秒で終わる」ことを最優先にする。
-// 軸ごとに1タップで「この日やった」を付け外しでき、今月の回数／目標回数が見える。
+// 拠点（ホーム）。毎日開く画面なので「記録が数秒で終わる」ことを最優先にする。
+// 上に主人公のレベル、その下にジョブごとの出撃ボタン、デイリー、修練を並べる。
 
 export function HomeScreen({ onOpen }: { onOpen: (tab: TabKey) => void }) {
   const repo = useRepository();
-  const axes = sortAxes(useCollection("axes"));
+  const rawAxes = useCollection("axes");
+  const axes = sortAxes(rawAxes);
+  // 最初に開いたときジョブが0なら「冒険の準備」を出し、ジョブを作り終えて出発を押すまで続ける。
+  const [onboarding, setOnboarding] = useState<boolean>();
+  useEffect(() => {
+    if (rawAxes && onboarding === undefined) setOnboarding(rawAxes.length === 0);
+  }, [rawAxes, onboarding]);
   const logs = useCollection("workLogs") ?? [];
   const plans = useCollection("monthPlans") ?? [];
-  const goals = useCollection("monthlyGoals") ?? [];
+  const goals = useCollection("goals") ?? [];
+  const habitChecks = useCollection("habitChecks") ?? [];
+  const trainings = useCollection("trainings") ?? [];
+  const trainingLogs = useCollection("trainingLogs") ?? [];
   const [date, setDate] = useState(today());
   const [editingTargets, setEditingTargets] = useState(false);
+  const [toast, setToast] = useState<string>();
 
   const month = monthOf(date);
   const plan = plans.find((p) => p.month === month);
@@ -27,25 +43,74 @@ export function HomeScreen({ onOpen }: { onOpen: (tab: TabKey) => void }) {
     const existing = logs.filter((l) => l.axisId === axis.id && l.date === date);
     if (existing.length > 0) {
       await repo.workLogs.removeMany(existing.map((l) => l.id));
-    } else {
-      await repo.workLogs.put(createEntity({ axisId: axis.id, date }));
+      return;
     }
+    const before = levelOf(axisExp({ workLogs: logs, goals }, axis.id)).level;
+    const log = createEntity({ axisId: axis.id, date });
+    await repo.workLogs.put(log);
+    const after = levelOf(axisExp({ workLogs: [...logs, log], goals }, axis.id)).level;
+    flash(after > before ? `${axis.name} が Lv${after} に上がった！` : `${axis.name}：${W.session}！ +${EXP.session} EXP`);
   }
 
-  if (axes.length === 0) {
+  function flash(text: string) {
+    setToast(text);
+    window.setTimeout(() => setToast(undefined), 1800);
+  }
+
+  if (rawAxes === undefined) return null;
+  if (onboarding || axes.length === 0) {
+    // はじめての起動：冒険の準備。
     return (
       <section>
-        <h2>今日</h2>
-        <p className="hint">まず、並行して進めたい分野（軸）を設定で作ってください。</p>
-        <button onClick={() => onOpen("settings")}>設定を開く</button>
+        <h2>
+          <PixelIcon name="flag" color="var(--gold)" size={24} /> 冒険の準備
+        </h2>
+        <div className="window">
+          <p className="pixel">ようこそ。きみの人生を1本のRPGにしよう。</p>
+          <p className="hint">
+            まず、並行して進めたい分野を「{W.axis}」として作ってください。名前は短くてOK（例：作家・個人開発・本業）。
+          </p>
+          <AxesEditor />
+          <p className="hint">
+            {W.axis}ができたら、{W.roadmap}で目標を1行ずつ置いていけます。{W.habit}や{W.training}は{W.menu}から足せます。
+          </p>
+          <button className="primary" disabled={axes.length === 0} onClick={() => setOnboarding(false)}>
+            冒険に出る ▶
+          </button>
+        </div>
       </section>
     );
   }
 
+  const quests = goals.filter((g) => g.level === "quest" && g.period === month && g.status !== "dropped");
+  const hero = levelOf(heroExp({ workLogs: logs, goals, habitChecks, trainingLogs }));
+  const stats = statsOf({ trainings, trainingLogs });
+
   return (
     <section>
+      {toast && <div className="toast pixel">{toast}</div>}
+
+      <div className="window hero">
+        <div className="hero-head">
+          <PixelIcon name="heart" color="var(--hp)" size={28} />
+          <span className="pixel hero-lv">Lv {hero.level}</span>
+          <span className="hint">次まで {hero.next - hero.current} EXP</span>
+        </div>
+        <Gauge value={hero.current} max={hero.next} color="var(--exp)" label="EXP" />
+        {stats.length > 0 && (
+          <div className="stats">
+            {stats.map((s) => (
+              <span key={s.stat} className="stat pixel">
+                {s.stat} {s.count}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
       <h2>
-        {date === today() ? "今日" : formatDay(date)}
+        <PixelIcon name="flag" color="var(--gold)" size={24} />
+        {date === today() ? W.home : formatDay(date)}
         <input
           type="date"
           className="date-picker"
@@ -57,7 +122,10 @@ export function HomeScreen({ onOpen }: { onOpen: (tab: TabKey) => void }) {
       </h2>
       {date !== today() && (
         <p className="hint">
-          {formatDay(date)}の記録をしています。<button className="link" onClick={() => setDate(today())}>今日に戻る</button>
+          {formatDay(date)}の記録をしています。
+          <button className="link" onClick={() => setDate(today())}>
+            今日に戻る
+          </button>
         </p>
       )}
 
@@ -66,22 +134,24 @@ export function HomeScreen({ onOpen }: { onOpen: (tab: TabKey) => void }) {
           const done = monthLogs.filter((l) => l.axisId === axis.id).length;
           const target = plan?.targets.find((t) => t.axisId === axis.id)?.sessions;
           const doneToday = logs.some((l) => l.axisId === axis.id && l.date === date);
+          const lv = levelOf(axisExp({ workLogs: logs, goals }, axis.id));
           return (
             <li key={axis.id} className="axis-card" style={{ borderLeftColor: axis.color }}>
               <div className="grow">
-                <div className="axis-name">{axis.name}</div>
+                <div className="axis-name">
+                  <PixelIcon name="sword" color={axis.color} /> {axis.name}
+                  <span className="target">Lv{lv.level}</span>
+                </div>
                 <div className="count">
                   {done}
-                  {target !== undefined && <span className="target"> / {target}回</span>}
+                  <span className="target">
+                    {target !== undefined ? ` / ${target}回` : "回"} {W.session}
+                  </span>
                 </div>
-                {target !== undefined && target > 0 && (
-                  <div className="bar" aria-hidden>
-                    <div style={{ width: `${Math.min(100, (done / target) * 100)}%`, background: axis.color }} />
-                  </div>
-                )}
+                {target !== undefined && target > 0 && <Gauge value={done} max={target} color={axis.color} />}
               </div>
               <button className={doneToday ? "check on" : "check"} onClick={() => toggle(axis)} aria-pressed={doneToday}>
-                {doneToday ? "✓ やった" : "やった"}
+                {doneToday ? `✓ ${W.sessionDone}` : W.session}
               </button>
             </li>
           );
@@ -89,34 +159,30 @@ export function HomeScreen({ onOpen }: { onOpen: (tab: TabKey) => void }) {
       </ul>
 
       <p className="hint">
-        {formatMonth(month)}・残り{daysLeftInMonth(date)}日
-        {plan && `・あと${remaining(plan, axes, monthLogs)}回`}
+        {formatMonth(month)}・残り{daysLeftInMonth(date)}日{plan && `・目標まであと${remaining(plan, axes, monthLogs)}回`}
       </p>
 
-      {(() => {
-        // 回数だけで終わらないよう、今月の目標の達成状況もホームに出す。
-        const g = goals.filter((x) => x.month === month && x.status !== "dropped");
-        if (g.length === 0) return null;
-        return (
-          <button className="goal-link" onClick={() => onOpen("goals")}>
-            今月の目標 達成 {g.filter((x) => x.status === "done").length} / {g.length} →
-          </button>
-        );
-      })()}
+      <button className="goal-link" onClick={() => onOpen("quests")}>
+        <PixelIcon name="scroll" color="var(--gold)" /> 今月の{W.level.quest}{" "}
+        {quests.length > 0 ? `${W.clear} ${quests.filter((q) => q.status === "done").length} / ${quests.length}` : "を決める"} ▶
+      </button>
 
       <HabitsToday date={date} />
+      <TrainingToday date={date} />
 
-      <h3>目標回数</h3>
+      <h3>{W.session}の目標回数</h3>
       {editingTargets ? (
         <TargetsEditor month={month} axes={axes} plan={plan} onDone={() => setEditingTargets(false)} />
       ) : (
-        <button onClick={() => setEditingTargets(true)}>{formatMonth(month)}の目標回数を{plan ? "変える" : "決める"}</button>
+        <button onClick={() => setEditingTargets(true)}>
+          {formatMonth(month)}の回数を{plan ? "変える" : "決める"}
+        </button>
       )}
     </section>
   );
 }
 
-/** 目標回数のうち、まだ届いていない分の合計。目標を超えた軸の分は、他の軸の不足に回さない。 */
+/** 目標回数のうち、まだ届いていない分の合計。目標を超えたジョブの分は、他のジョブの不足に回さない。 */
 function remaining(plan: MonthPlan, axes: Axis[], monthLogs: WorkLog[]): number {
   return axes.reduce((sum, axis) => {
     const target = plan.targets.find((t) => t.axisId === axis.id)?.sessions ?? 0;
@@ -125,17 +191,7 @@ function remaining(plan: MonthPlan, axes: Axis[], monthLogs: WorkLog[]): number 
   }, 0);
 }
 
-function TargetsEditor({
-  month,
-  axes,
-  plan,
-  onDone,
-}: {
-  month: string;
-  axes: Axis[];
-  plan: MonthPlan | undefined;
-  onDone: () => void;
-}) {
+function TargetsEditor({ month, axes, plan, onDone }: { month: string; axes: Axis[]; plan: MonthPlan | undefined; onDone: () => void }) {
   const repo = useRepository();
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(axes.map((a) => [a.id, String(plan?.targets.find((t) => t.axisId === a.id)?.sessions ?? "")])),
@@ -153,7 +209,9 @@ function TargetsEditor({
 
   return (
     <div className="panel">
-      <h3>{formatMonth(month)}の目標回数</h3>
+      <h3>
+        {formatMonth(month)}の{W.session}回数
+      </h3>
       {axes.map((a) => (
         <label key={a.id} className="list-item">
           <span className="grow">{a.name}</span>
@@ -170,7 +228,9 @@ function TargetsEditor({
       ))}
       <p className="hint">合計 {total}回</p>
       <div className="row">
-        <button onClick={save}>保存</button>
+        <button className="primary" onClick={save}>
+          決定
+        </button>
         <button onClick={onDone}>やめる</button>
       </div>
     </div>

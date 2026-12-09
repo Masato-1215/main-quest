@@ -44,3 +44,18 @@ export function formatDay(date: string): string {
   const w = "日月火水木金土"[new Date(y, m - 1, d).getDay()];
   return `${m}月${d}日（${w}）`;
 }
+
+/** 目標の段階ごとの「今」の期間。 */
+export function currentPeriod(level: "ending" | "chapter" | "boss" | "quest", date = today()): string {
+  const month = monthOf(date);
+  if (level === "quest") return month;
+  if (level === "boss") return quarterOf(month);
+  return month.slice(0, 4);
+}
+
+/** 期間を見やすく（"2027-Q1" → "2027 Q1"、"2027-01" → "2027年1月"）。 */
+export function formatPeriod(period: string): string {
+  if (/^\d{4}-\d{2}$/.test(period)) return formatMonth(period);
+  if (/^\d{4}-Q\d$/.test(period)) return period.replace("-", " ");
+  return `${period}年`;
+}

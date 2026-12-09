@@ -4,7 +4,7 @@ import type { Repository } from "./repository";
 // 全データの書き出しと読み込み。バックアップと、将来クラウドへ引っ越すときの手段を兼ねる。
 
 /** 書き出しファイルの形の版。データの形を変えたら上げ、古い版を読めるよう変換を足す。 */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export type BackupFile = {
   app: "main-quest";
@@ -40,6 +40,9 @@ export function parseBackup(text: string): BackupFile {
   }
   if (!isObject(raw) || raw.app !== "main-quest") {
     throw new Error("このアプリの書き出しファイルではありません。");
+  }
+  if (raw.schemaVersion === 1) {
+    throw new Error("作り直す前の版のセーブデータです。この版では読み込めません。");
   }
   if (typeof raw.schemaVersion !== "number" || raw.schemaVersion > SCHEMA_VERSION) {
     throw new Error("このアプリより新しい版で書き出されたファイルです。アプリを更新してください。");

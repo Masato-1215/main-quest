@@ -13,6 +13,17 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: ["favicon.svg", "apple-touch-icon.png"],
+      workbox: {
+        // ドット文字のファイルは文字の種類ごとに分かれていて数が多いので、
+        // 最初に全部は取らず、使った分だけ端末に残して電波がなくても表示できるようにする。
+        runtimeCaching: [
+          {
+            urlPattern: ({ request }) => request.destination === "font",
+            handler: "CacheFirst",
+            options: { cacheName: "fonts", expiration: { maxEntries: 300 } },
+          },
+        ],
+      },
       manifest: {
         name: "Main Quest",
         short_name: "Main Quest",
@@ -21,8 +32,8 @@ export default defineConfig({
         display: "standalone",
         start_url: base,
         scope: base,
-        background_color: "#f7f7f5",
-        theme_color: "#2f6feb",
+        background_color: "#0d1021",
+        theme_color: "#0d1021",
         icons: [
           { src: "icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "icon-512.png", sizes: "512x512", type: "image/png" },

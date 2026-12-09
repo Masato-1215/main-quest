@@ -1,5 +1,7 @@
 import { monthOf } from "../domain/dates";
 import { createEntity } from "../domain/entity";
+import { PixelIcon } from "../ui/PixelIcon";
+import { W } from "../ui/words";
 import type { Habit } from "../domain/types";
 import { useCollection, useRepository } from "../storage/RepositoryContext";
 import { sortHabits } from "../domain/sort";
@@ -26,7 +28,9 @@ export function HabitsToday({ date }: { date: string }) {
 
   return (
     <>
-      <h3>毎日の習慣</h3>
+      <h3>
+        <PixelIcon name="star" color="var(--gold)" /> {W.habit}
+      </h3>
       <ul className="list">
         {habits.map((habit) => {
           const done = checks.some((c) => c.habitId === habit.id && c.date === date);
@@ -40,11 +44,11 @@ export function HabitsToday({ date }: { date: string }) {
                   {habit.minutesPerDay && <span className="target"> {habit.minutesPerDay}分</span>}
                 </div>
                 <div className="hint">
-                  今月 {days} / {dayOfMonth}日
+                  今月 {days} / {dayOfMonth}日 達成
                 </div>
               </div>
               <button className={done ? "check on" : "check"} onClick={() => toggle(habit)} aria-pressed={done}>
-                {done ? "✓ やった" : "やった"}
+                {done ? "✓ 達成" : "達成"}
               </button>
             </li>
           );

@@ -1,26 +1,28 @@
-/* 見た目は最小限。ゲーム風の見た目は、MVP が固まってから別に作る。 */
+/*
+ * レトロドット風の見た目。
+ * - 見出し・数字・ボタン：ドット文字（DotGothic16）
+ * - 説明文：普通の文字（日本語の小さい文字を読みやすくするため）
+ * - 角は丸めず、二重の枠線で「ゲームのウィンドウ」を表す
+ */
 :root {
-  --bg: #f7f7f5;
-  --surface: #ffffff;
-  --text: #1f2328;
-  --muted: #6b7280;
-  --accent: #2f6feb;
-  --border: #e5e7eb;
-  font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --bg: #0d1021;
+  --window: #161a36;
+  --window-2: #1f2550;
+  --frame: #e8e8f0;
+  --frame-dim: #6b6f99;
+  --text: #f2f2f7;
+  --muted: #a3a7cc;
+  --gold: #ffd54a;
+  --hp: #ff5c7a;
+  --exp: #4ade80;
+  --mp: #5b93ff;
+  --pixel: "DotGothic16", ui-monospace, monospace;
+  --body: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-family: var(--body);
   color: var(--text);
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #15171a;
-    --surface: #1f2226;
-    --text: #e6e8eb;
-    --muted: #9aa1ab;
-    --accent: #5b93ff;
-    --border: #30353b;
-  }
+  color-scheme: dark;
 }
 
 * {
@@ -29,6 +31,11 @@
 
 body {
   margin: 0;
+  /* うっすらとした方眼で、ドットの画面らしさを出す */
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 8px 8px;
 }
 
 .app {
@@ -39,25 +46,47 @@ body {
 
 .content {
   flex: 1;
-  padding: 16px 16px calc(80px + env(safe-area-inset-bottom));
+  padding: calc(16px + env(safe-area-inset-top)) 14px calc(88px + env(safe-area-inset-bottom));
   max-width: 640px;
   width: 100%;
   margin: 0 auto;
 }
 
+h2,
+h3,
+button,
+.pixel,
+.count,
+.tag,
+.summary {
+  font-family: var(--pixel);
+  letter-spacing: 0.04em;
+}
+
 h2 {
-  font-size: 1.3rem;
-  margin: 8px 0 16px;
+  font-size: 1.35rem;
+  margin: 4px 0 14px;
+  color: var(--gold);
+  text-shadow: 2px 2px 0 #000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 h3 {
   font-size: 1rem;
-  margin: 24px 0 8px;
+  margin: 22px 0 8px;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .hint {
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
+  line-height: 1.5;
 }
 
 .message {
@@ -70,51 +99,85 @@ h3 {
   flex-wrap: wrap;
 }
 
+/* ---- ゲームのウィンドウ ---- */
+.window,
+.axis-card,
+.goal,
+.panel {
+  background: var(--window);
+  border: 3px solid var(--frame);
+  box-shadow:
+    inset 0 0 0 2px var(--window),
+    inset 0 0 0 4px var(--frame-dim),
+    4px 4px 0 #000;
+  padding: 12px 14px;
+}
+
+/* ---- ボタン：押すと沈む ---- */
 button {
-  font: inherit;
-  padding: 10px 16px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  min-height: 44px; /* 指で押しやすい大きさ */
-}
-
-.tabs {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-  padding-bottom: env(safe-area-inset-bottom);
-}
-
-.tabs button {
-  flex: 1;
-  border: none;
+  font-size: 0.95rem;
+  padding: 10px 14px;
+  border: 3px solid var(--frame);
   border-radius: 0;
-  font-size: 0.75rem;
-  padding: 12px 2px;
-  color: var(--muted);
-  background: transparent;
+  background: var(--window-2);
+  color: var(--text);
+  min-height: 44px;
+  box-shadow: 3px 3px 0 #000;
+  cursor: pointer;
 }
 
-.tabs button.active {
-  color: var(--accent);
-  font-weight: 600;
+button:active {
+  transform: translate(3px, 3px);
+  box-shadow: none;
 }
 
-input {
+button:disabled {
+  opacity: 0.4;
+}
+
+button.primary,
+button.check.on {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #1a1400;
+}
+
+button.small {
+  min-height: 40px;
+  padding: 4px 10px;
+}
+
+button.danger {
+  color: var(--hp);
+}
+
+button.link {
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: var(--gold);
+  padding: 0 4px;
+  min-height: 0;
+  font-size: inherit;
+  text-decoration: underline;
+}
+
+input,
+textarea {
   font: inherit;
   padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface);
+  border-radius: 0;
+  border: 2px solid var(--frame-dim);
+  background: #0a0c1a;
   color: var(--text);
   min-height: 40px;
   min-width: 0;
+}
+
+input:focus,
+textarea:focus {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
 }
 
 input[type="color"] {
@@ -138,7 +201,7 @@ input[type="color"] {
   margin: 0 0 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 }
 
 .list-item {
@@ -147,138 +210,122 @@ input[type="color"] {
   gap: 6px;
 }
 
-button.small {
-  min-height: 40px;
-  padding: 6px 10px;
-}
-
-button.danger {
-  color: #d9480f;
-}
-
-button.link {
-  border: none;
-  background: none;
-  color: var(--accent);
-  padding: 0 4px;
-  min-height: 0;
-  font-size: inherit;
-}
-
+/* ---- ジョブ（軸）のカード ---- */
 .axis-card {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-left: 6px solid var(--muted);
-  border-radius: 12px;
-}
-
-.axis-card.habit {
-  border-left-color: var(--accent);
+  border-left-width: 8px;
 }
 
 .axis-name {
-  font-weight: 600;
+  font-family: var(--pixel);
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .count {
-  font-size: 1.6rem;
-  font-weight: 700;
+  font-size: 1.7rem;
   line-height: 1.2;
+  color: var(--text);
 }
 
 .target {
+  font-family: var(--pixel);
   font-size: 0.9rem;
-  font-weight: 400;
   color: var(--muted);
 }
 
+/* ドットのゲージ：区切り線で目盛りを入れる */
 .bar {
-  height: 6px;
-  border-radius: 3px;
-  background: var(--border);
+  height: 10px;
+  background: #000;
+  border: 2px solid var(--frame-dim);
   margin-top: 6px;
-  overflow: hidden;
 }
 
 .bar > div {
   height: 100%;
+  background-image: repeating-linear-gradient(90deg, transparent 0 6px, rgba(0, 0, 0, 0.35) 6px 8px);
 }
 
 button.check {
-  min-width: 96px;
+  min-width: 92px;
   min-height: 52px;
-  font-weight: 600;
-}
-
-button.check.on {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
 }
 
 .date-picker {
-  margin-left: 12px;
-  font-size: 0.85rem;
+  font-family: var(--body);
+  font-size: 0.8rem;
   min-height: 32px;
   padding: 2px 6px;
-  vertical-align: middle;
 }
 
-.panel {
-  padding: 12px 14px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+/* ---- 下のタブ（メニュー） ---- */
+.tabs {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  background: var(--window);
+  border-top: 3px solid var(--frame);
+  padding-bottom: env(safe-area-inset-bottom);
+  z-index: 10;
 }
 
-.panel h3 {
-  margin-top: 0;
+.tabs button {
+  flex: 1;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  font-size: 0.72rem;
+  padding: 8px 2px 10px;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 56px;
 }
 
+.tabs button.active {
+  color: var(--gold);
+}
+
+.tabs button:active {
+  transform: none;
+}
+
+/* ---- 取り込み・クエスト・地図 ---- */
 textarea.paste {
-  font: inherit;
   font-family: ui-monospace, monospace;
   font-size: 0.8rem;
   width: 100%;
   min-height: 180px;
-  padding: 10px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
   margin-bottom: 8px;
 }
 
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-  font-weight: 600;
-}
-
 .error {
-  color: #d9480f;
+  color: var(--hp);
 }
 
 .warn {
   padding: 8px 10px;
-  border-radius: 8px;
-  background: rgba(240, 140, 0, 0.12);
+  border: 2px dashed var(--gold);
 }
 
 .summary {
   font-size: 1.1rem;
-  font-weight: 600;
+  color: var(--gold);
 }
 
 .axis-block {
-  border-left: 4px solid var(--muted);
+  border-left: 6px solid var(--frame-dim);
   padding-left: 12px;
-  margin: 20px 0;
+  margin: 22px 0;
 }
 
 .axis-block h3 {
@@ -289,10 +336,6 @@ button.primary {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
 }
 
 .goal.done .grow > div:first-child {
@@ -301,46 +344,275 @@ button.primary {
 }
 
 .goal.dropped {
-  opacity: 0.5;
+  opacity: 0.45;
 }
 
-.parent-goal {
+.boss {
   font-size: 0.9rem;
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px dashed var(--border);
+  padding: 10px 12px;
+  border: 2px dashed var(--hp);
+  background: rgba(255, 92, 122, 0.06);
+}
+
+.boss-label {
+  font-family: var(--pixel);
+  color: var(--hp);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
 }
 
 .tag {
   display: inline-block;
   font-size: 0.75rem;
   padding: 1px 6px;
-  border-radius: 6px;
-  background: var(--border);
+  border: 2px solid var(--frame-dim);
   margin-right: 4px;
+  color: var(--muted);
 }
 
-.final-goal {
-  font-weight: 600;
-  margin-bottom: 8px;
+.ending {
+  font-family: var(--pixel);
+  color: var(--gold);
+  margin-bottom: 10px;
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
 }
 
-.milestone {
-  margin: 8px 0;
+.chapter {
+  margin: 10px 0;
 }
 
 .quarter {
-  margin: 6px 0 6px 12px;
+  margin: 6px 0 6px 14px;
   font-size: 0.9rem;
 }
 
 .current > .tag {
-  background: var(--accent);
-  color: #fff;
+  border-color: var(--gold);
+  background: var(--gold);
+  color: #1a1400;
 }
 
 .goal-link {
   width: 100%;
   text-align: left;
   margin-bottom: 4px;
+}
+
+/* ドット絵のアイコン：拡大してもぼやけないようにする */
+.icon {
+  shape-rendering: crispEdges;
+  flex-shrink: 0;
+}
+
+/* ---- 主人公 ---- */
+.hero {
+  margin-bottom: 18px;
+}
+
+.hero-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hero-lv {
+  font-size: 1.5rem;
+  color: var(--gold);
+  text-shadow: 2px 2px 0 #000;
+}
+
+.gauge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.gauge .bar {
+  flex: 1;
+  margin-top: 0;
+}
+
+.gauge-label {
+  font-family: var(--pixel);
+  font-size: 0.75rem;
+  color: var(--muted);
+  width: 2.2em;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.stat {
+  font-size: 0.8rem;
+  padding: 2px 8px;
+  border: 2px solid var(--mp);
+  color: var(--mp);
+}
+
+/* 経験値が入ったときの知らせ */
+.toast {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  background: var(--window);
+  border: 3px solid var(--gold);
+  color: var(--gold);
+  padding: 10px 16px;
+  box-shadow: 4px 4px 0 #000;
+  animation: pop 0.25s steps(3);
+  white-space: nowrap;
+}
+
+@keyframes pop {
+  from {
+    transform: translate(-50%, -12px);
+    opacity: 0;
+  }
+}
+
+/* ---- 修練のチップ ---- */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chip.on {
+  background: var(--mp);
+  border-color: var(--mp);
+  color: #fff;
+}
+
+.chip-stat {
+  font-size: 0.7rem;
+  opacity: 0.8;
+}
+
+.stat-input {
+  width: 72px;
+}
+
+/* ---- 目標 ---- */
+.goal-body {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  font-family: var(--body);
+  letter-spacing: 0;
+  color: var(--text);
+  min-height: 0;
+}
+
+.goal-body:active {
+  transform: none;
+}
+
+.goal-title {
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.goal.done .goal-title {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.goal .check {
+  min-width: 80px;
+  font-size: 0.8rem;
+}
+
+.goal-editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.tag.defeated {
+  margin-left: auto;
+  border-color: var(--hp);
+  color: var(--hp);
+}
+
+select {
+  font: inherit;
+  background: #0a0c1a;
+  color: var(--text);
+  border: 2px solid var(--frame-dim);
+  padding: 6px;
+}
+
+.quick-add {
+  margin-top: 8px;
+}
+
+.boss {
+  margin-bottom: 10px;
+}
+
+/* ---- 地図の木 ---- */
+.node {
+  margin: 8px 0;
+}
+
+.node-head {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.node-icon {
+  padding-top: 16px;
+}
+
+.node-children {
+  margin-left: 12px;
+  padding-left: 12px;
+  border-left: 2px dotted var(--frame-dim);
+}
+
+.node.level-ending > .node-head .goal {
+  border-color: var(--gold);
+}
+
+.node.level-boss > .node-head .goal {
+  border-color: var(--hp);
+}
+
+.add-child {
+  font-size: 0.8rem;
+  min-height: 34px;
+  padding: 4px 10px;
+  margin: 4px 0;
+  border-style: dashed;
+  box-shadow: none;
+  color: var(--muted);
+  background: transparent;
+}
+
+.add-form {
+  margin: 6px 0;
 }

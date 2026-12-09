@@ -31,7 +31,7 @@ export function HabitsEditor() {
 
   async function remove(habit: Habit) {
     const checks = (await repo.habitChecks.list()).filter((c) => c.habitId === habit.id);
-    const warning = checks.length > 0 ? `\nチェックの記録 ${checks.length} 件も消えます。` : "";
+    const warning = checks.length > 0 ? `\n達成の記録 ${checks.length} 件も消えます。` : "";
     if (!confirm(`「${habit.name}」を削除しますか？${warning}`)) return;
     await repo.habitChecks.removeMany(checks.map((c) => c.id));
     await repo.habits.remove(habit.id);
@@ -45,7 +45,7 @@ export function HabitsEditor() {
             <input
               className="grow"
               defaultValue={habit.name}
-              aria-label="習慣の名前"
+              aria-label="デイリーの名前"
               onBlur={(e) => {
                 const v = e.target.value.trim();
                 if (v && v !== habit.name) repo.habits.put(touch(habit, { name: v }));
@@ -77,7 +77,7 @@ export function HabitsEditor() {
           add();
         }}
       >
-        <input className="grow" placeholder="新しい習慣（例：英語）" value={name} onChange={(e) => setName(e.target.value)} />
+        <input className="grow" placeholder="新しいデイリー（例：英語）" value={name} onChange={(e) => setName(e.target.value)} />
         <input
           type="number"
           inputMode="numeric"

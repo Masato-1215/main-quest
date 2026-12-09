@@ -36,7 +36,7 @@ export function AxesEditor() {
 
   async function remove(axis: Axis) {
     const logs = (await repo.workLogs.list()).filter((l) => l.axisId === axis.id);
-    const warning = logs.length > 0 ? `\nこの軸の作業記録 ${logs.length} 件も消えます。` : "";
+    const warning = logs.length > 0 ? `\nこのジョブの出撃記録 ${logs.length} 件も消えます。` : "";
     if (!confirm(`「${axis.name}」を削除しますか？${warning}`)) return;
     await repo.workLogs.removeMany(logs.map((l) => l.id));
     await repo.axes.remove(axis.id);
@@ -56,7 +56,7 @@ export function AxesEditor() {
             <input
               className="grow"
               defaultValue={axis.name}
-              aria-label="軸の名前"
+              aria-label="ジョブの名前"
               onBlur={(e) => {
                 const v = e.target.value.trim();
                 if (v && v !== axis.name) repo.axes.put(touch(axis, { name: v }));
@@ -81,7 +81,7 @@ export function AxesEditor() {
           add();
         }}
       >
-        <input className="grow" placeholder="新しい軸（例：個人開発）" value={name} onChange={(e) => setName(e.target.value)} />
+        <input className="grow" placeholder="新しいジョブ（例：個人開発）" value={name} onChange={(e) => setName(e.target.value)} />
         <button type="submit">追加</button>
       </form>
     </div>

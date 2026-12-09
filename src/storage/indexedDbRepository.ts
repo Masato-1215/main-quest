@@ -9,6 +9,7 @@ class MainQuestDb extends Dexie {
   constructor() {
     super("main-quest");
     // "id" が主キー、それ以外は検索に使う項目。形を変えるときは version を上げて追記する。
+    // version 1：最初の形（目標を段階ごとに別の表で持っていた）。
     this.version(1).stores({
       axes: "id, order",
       finalGoals: "id, axisId",
@@ -19,6 +20,17 @@ class MainQuestDb extends Dexie {
       workLogs: "id, axisId, date",
       habits: "id, order",
       habitChecks: "id, habitId, date",
+    });
+    // version 2：目標を1つの木（goals）にまとめ、修練を足した。
+    // 古い目標の表は JSON 取り込み用だったので、作り直しにあわせて消す。
+    this.version(2).stores({
+      finalGoals: null,
+      yearlyMilestones: null,
+      quarterlyGoals: null,
+      monthlyGoals: null,
+      goals: "id, axisId, level, parentId, period",
+      trainings: "id, order",
+      trainingLogs: "id, trainingId, date",
     });
   }
 }
@@ -54,14 +66,13 @@ export function createIndexedDbRepository(): Repository {
 
   return {
     axes: collection("axes"),
-    finalGoals: collection("finalGoals"),
-    yearlyMilestones: collection("yearlyMilestones"),
-    quarterlyGoals: collection("quarterlyGoals"),
+    goals: collection("goals"),
     monthPlans: collection("monthPlans"),
-    monthlyGoals: collection("monthlyGoals"),
     workLogs: collection("workLogs"),
     habits: collection("habits"),
     habitChecks: collection("habitChecks"),
+    trainings: collection("trainings"),
+    trainingLogs: collection("trainingLogs"),
     async replaceAll(data) {
       // 途中で失敗したときに半端な状態にならないよう、1つのトランザクションで行う。
       // Dexie の transaction は型が複雑すぎて TypeScript が解けないため、使う形だけに絞って呼ぶ。
