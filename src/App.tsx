@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { HomeScreen } from "./screens/HomeScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 
 // 画面の切り替え。スマホで片手で押せるよう、下にタブを並べる。
@@ -20,7 +21,9 @@ export default function App() {
   return (
     <div className="app">
       <main className="content">
-        {tab === "settings" ? (
+        {tab === "home" ? (
+          <HomeScreen onOpenSettings={() => setTab("settings")} />
+        ) : tab === "settings" ? (
           <SettingsScreen />
         ) : (
           <section>

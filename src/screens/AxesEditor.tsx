@@ -1,0 +1,93 @@
+import { useState } from "react";
+import { createEntity, touch } from "../domain/entity";
+import type { Axis } from "../domain/types";
+import { useCollection, useRepository } from "../storage/RepositoryContext";
+
+// 軸の管理。軸の名前・色・数・並び順は、すべてユーザーが決める。
+
+const PALETTE = ["#e8590c", "#2f9e44", "#1c7ed6", "#9c36b5", "#f08c00", "#0c8599", "#c2255c"];
+
+export function AxesEditor() {
+  const repo = useRepository();
+  const axes = sortAxes(useCollection("axes"));
+  const [name, setName] = useState("");
+
+  async function add() {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    // 保存を待つ間に次の入力が始まっても消さないよう、先に入力欄を空にする。
+    setName("");
+    await repo.axes.put(
+      createEntity({
+        name: trimmed,
+        color: PALETTE[axes.length % PALETTE.length],
+        order: axes.length === 0 ? 0 : axes[axes.length - 1].order + 1,
+      }),
+    );
+  }
+
+  async function move(index: number, delta: -1 | 1) {
+    const other = axes[index + delta];
+    const self = axes[index];
+    if (!other) return;
+    // 並び順の値を入れ替える。
+    await repo.axes.putMany([touch(self, { order: other.order }), touch(other, { order: self.order })]);
+  }
+
+  async function remove(axis: Axis) {
+    const logs = (await repo.workLogs.list()).filter((l) => l.axisId === axis.id);
+    const warning = logs.length > 0 ? `\nこの軸の作業記録 ${logs.length} 件も消えます。` : "";
+    if (!confirm(`「${axis.name}」を削除しますか？${warning}`)) return;
+    await repo.workLogs.removeMany(logs.map((l) => l.id));
+    await repo.axes.remove(axis.id);
+  }
+
+  return (
+    <div>
+      <ul className="list">
+        {axes.map((axis, i) => (
+          <li key={axis.id} className="list-item">
+            <input
+              type="color"
+              value={axis.color}
+              aria-label={`${axis.name}の色`}
+              onChange={(e) => repo.axes.put(touch(axis, { color: e.target.value }))}
+            />
+            <input
+              className="grow"
+              defaultValue={axis.name}
+              aria-label="軸の名前"
+              onBlur={(e) => {
+                const v = e.target.value.trim();
+                if (v && v !== axis.name) repo.axes.put(touch(axis, { name: v }));
+              }}
+            />
+            <button className="small" disabled={i === 0} onClick={() => move(i, -1)} aria-label="上へ">
+              ↑
+            </button>
+            <button className="small" disabled={i === axes.length - 1} onClick={() => move(i, 1)} aria-label="下へ">
+              ↓
+            </button>
+            <button className="small danger" onClick={() => remove(axis)} aria-label="削除">
+              ×
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add();
+        }}
+      >
+        <input className="grow" placeholder="新しい軸（例：個人開発）" value={name} onChange={(e) => setName(e.target.value)} />
+        <button type="submit">追加</button>
+      </form>
+    </div>
+  );
+}
+
+export function sortAxes(axes: Axis[] | undefined): Axis[] {
+  return [...(axes ?? [])].sort((a, b) => a.order - b.order);
+}

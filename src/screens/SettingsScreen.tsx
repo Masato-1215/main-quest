@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
 import { exportBackup, importBackup } from "../storage/backup";
 import { useRepository } from "../storage/RepositoryContext";
+import { AxesEditor } from "./AxesEditor";
+import { HabitsEditor } from "./HabitsEditor";
 
-// 設定画面。今は「全データの書き出し／読み込み」だけ。軸と毎日の習慣の管理は次の手順で足す。
+// 設定画面：軸と毎日の習慣の管理、全データの書き出し／読み込み。
 
 export function SettingsScreen() {
   const repo = useRepository();
@@ -34,6 +36,12 @@ export function SettingsScreen() {
   return (
     <section>
       <h2>設定</h2>
+      <h3>軸</h3>
+      <p className="hint">並行して進める分野です。ホームで、軸ごとに作業した日を記録します。</p>
+      <AxesEditor />
+      <h3>毎日の習慣</h3>
+      <p className="hint">軸とは別に、毎日チェックするものです（例：英語 30分）。</p>
+      <HabitsEditor />
       <h3>バックアップ</h3>
       <p className="hint">
         データはこの端末の中だけに保存されています。機種変更に備えて、ときどき書き出してください。
