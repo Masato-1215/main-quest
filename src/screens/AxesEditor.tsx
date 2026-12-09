@@ -5,10 +5,11 @@ import type { Axis } from "../domain/types";
 import { sortAxes } from "../domain/sort";
 import { useCollection, useRepository } from "../storage/RepositoryContext";
 import { useFeedback } from "../ui/Feedback";
+import { W } from "../ui/words";
 
 // 軸の管理。軸の名前・色・数・並び順は、すべてユーザーが決める。
 
-export function AxesEditor() {
+export function AxesEditor({ showRules = true }: { showRules?: boolean }) {
   const repo = useRepository();
   const { confirm } = useFeedback();
   const axes = sortAxes(useCollection("axes"));
@@ -39,7 +40,13 @@ export function AxesEditor() {
   async function remove(axis: Axis) {
     const logs = (await repo.workLogs.list()).filter((l) => l.axisId === axis.id);
     const warning = logs.length > 0 ? `\nこのルートの出撃記録 ${logs.length} 件も消えます。` : "";
-    if (!(await confirm(`ルート「${axis.name}」を削除しますか？${warning}\n地図の目標は残ります。`, { okLabel: "削除する", danger: true }))) return;
+    if (
+      !(await confirm(`ルート「${axis.name}」を削除しますか？${warning}\n地図の目標は残ります。`, {
+        okLabel: "削除する",
+        danger: true,
+      }))
+    )
+      return;
     await repo.workLogs.removeMany(logs.map((l) => l.id));
     await repo.axes.remove(axis.id);
   }
@@ -48,31 +55,46 @@ export function AxesEditor() {
     <div>
       <ul className="list">
         {axes.map((axis, i) => (
-          <li key={axis.id} className="list-item">
-            <input
-              type="color"
-              value={axis.color}
-              aria-label={`${axis.name}の色`}
-              onChange={(e) => repo.axes.put(touch(axis, { color: e.target.value }))}
-            />
-            <input
-              className="grow"
-              defaultValue={axis.name}
-              aria-label="ルートの名前"
-              onBlur={(e) => {
-                const v = e.target.value.trim();
-                if (v && v !== axis.name) repo.axes.put(touch(axis, { name: v }));
-              }}
-            />
-            <button className="small" disabled={i === 0} onClick={() => move(i, -1)} aria-label="上へ">
-              ↑
-            </button>
-            <button className="small" disabled={i === axes.length - 1} onClick={() => move(i, 1)} aria-label="下へ">
-              ↓
-            </button>
-            <button className="small danger" onClick={() => remove(axis)} aria-label="削除">
-              ×
-            </button>
+          <li key={axis.id} className="axis-edit">
+            <div className="list-item">
+              <input
+                type="color"
+                value={axis.color}
+                aria-label={`${axis.name}の色`}
+                onChange={(e) => repo.axes.put(touch(axis, { color: e.target.value }))}
+              />
+              <input
+                className="grow"
+                defaultValue={axis.name}
+                aria-label="ルートの名前"
+                onBlur={(e) => {
+                  const v = e.target.value.trim();
+                  if (v && v !== axis.name) repo.axes.put(touch(axis, { name: v }));
+                }}
+              />
+              <button className="small" disabled={i === 0} onClick={() => move(i, -1)} aria-label="上へ">
+                ↑
+              </button>
+              <button className="small" disabled={i === axes.length - 1} onClick={() => move(i, 1)} aria-label="下へ">
+                ↓
+              </button>
+              <button className="small danger" onClick={() => remove(axis)} aria-label="削除">
+                ×
+              </button>
+            </div>
+            {showRules && (
+              <input
+                className="rule-input"
+                defaultValue={axis.rule ?? ""}
+                maxLength={40}
+                aria-label={`${axis.name}の${W.rule}`}
+                placeholder={`${W.rule}（任意）例：夜22時以降はやらない`}
+                onBlur={(e) => {
+                  const v = e.target.value.trim();
+                  if (v !== (axis.rule ?? "")) repo.axes.put(touch(axis, { rule: v || undefined }));
+                }}
+              />
+            )}
           </li>
         ))}
       </ul>
@@ -83,7 +105,12 @@ export function AxesEditor() {
           add();
         }}
       >
-        <input className="grow" placeholder="新しいルート（例：個人開発）" value={name} onChange={(e) => setName(e.target.value)} />
+        <input
+          className="grow"
+          placeholder="新しいルート（例：個人開発）"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
         <button type="submit">追加</button>
       </form>
     </div>

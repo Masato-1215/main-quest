@@ -14,6 +14,8 @@ export type Axis = Entity & {
   name: string;
   color: string;
   order: number;
+  /** このルートで守るルール（制約）を1つ。例："夜22時以降はやらない"。任意。 */
+  rule?: string;
 };
 
 /**
@@ -91,6 +93,17 @@ export type HeroClass = "knight" | "mage" | "paladin" | "healer";
 /** 主人公の設定。1人分だけ持つ（id は "hero"）。 */
 export type Profile = Entity & {
   heroClass: HeroClass;
+  /** アイデンティティ文。例："私は毎日少しずつでも作り続ける人間だ"。任意。 */
+  identity?: string;
+  /** 影のエンディング：何も変えなかった未来。任意。 */
+  shadowEnding?: string;
+};
+
+/** 月の振り返り（冒険の記録）。month は振り返った月。 */
+export type Review = Entity & {
+  month: string; // "2027-01"
+  /** 来月の修正（1つだけ）。任意。 */
+  fix?: string;
 };
 
 /** 保存するデータの種類と、その型の対応表。保存の窓口と書き出しファイルで共通に使う。 */
@@ -104,6 +117,7 @@ export type Collections = {
   trainings: Training;
   trainingLogs: TrainingLog;
   profiles: Profile;
+  reviews: Review;
 };
 
 export type CollectionName = keyof Collections;
@@ -118,4 +132,5 @@ export const COLLECTION_NAMES: CollectionName[] = [
   "trainings",
   "trainingLogs",
   "profiles",
+  "reviews",
 ];

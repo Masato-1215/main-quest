@@ -5,11 +5,14 @@ import { bossHp } from "../domain/progress";
 import { sortAxes } from "../domain/sort";
 import type { Axis, Goal, GoalLevel } from "../domain/types";
 import { useCollection, useRepository } from "../storage/RepositoryContext";
-import { Gauge } from "../ui/Gauge";
+import { BossGauge } from "../ui/BossGauge";
 import { GoalItem } from "../ui/GoalItem";
 import { PixelIcon, type IconName } from "../ui/PixelIcon";
 import { QuickAdd } from "../ui/QuickAdd";
 import { useOpen } from "../ui/useOpen";
+import { useProfile } from "../ui/profile";
+import { ShadowEndingField } from "./ProfileFields";
+import type { MonthPlan, WorkLog } from "../domain/types";
 import { LEVELS, W } from "../ui/words";
 
 // 冒険の地図：エンディング → 章 → ボス → クエスト を、ルートごとに木の形で見せる。
@@ -22,6 +25,8 @@ const COLOR: Record<GoalLevel, string> = { ending: "var(--gold)", chapter: "var(
 export function MapScreen() {
   const axes = sortAxes(useCollection("axes"));
   const goals = useCollection("goals") ?? [];
+  const workLogs = useCollection("workLogs") ?? [];
+  const monthPlans = useCollection("monthPlans") ?? [];
   return (
     <section>
       <h2>
@@ -30,8 +35,14 @@ export function MapScreen() {
       <MapLegend />
       {axes.length === 0 && <p className="hint">{W.menu}で{W.axis}を作ろう</p>}
       {axes.map((axis) => (
-        <AxisTree key={axis.id} axis={axis} goals={goals.filter((g) => g.axisId === axis.id)} />
+        <AxisTree
+          key={axis.id}
+          axis={axis}
+          goals={goals.filter((g) => g.axisId === axis.id)}
+          attack={{ workLogs, monthPlans }}
+        />
       ))}
+      <ShadowEnding />
     </section>
   );
 }
@@ -50,13 +61,53 @@ function MapLegend() {
         </span>
       ))}
       <span className="legend-arrow pixel">今▼</span>
+      <span className="legend-item legend-shadow">
+        <span className="legend-sep">›</span>
+        {W.shadow}（変えなかった未来）
+      </span>
     </div>
   );
 }
 
 const SPAN: Record<GoalLevel, string> = { ending: "数年後", chapter: "年", boss: "3か月", quest: "月" };
 
-function AxisTree({ axis, goals }: { axis: Axis; goals: Goal[] }) {
+type Attack = { workLogs: WorkLog[]; monthPlans: MonthPlan[] };
+
+/**
+ * 地図のいちばん下＝「今」の先にある、もう1つの分岐。
+ * 何も変えなかった未来を、エンディングと見比べられるように置く。
+ */
+function ShadowEnding() {
+  const profile = useProfile();
+  const [editing, setEditing] = useState(false);
+  const text = profile?.shadowEnding;
+  return (
+    <div className="shadow-ending">
+      <div className="shadow-branch pixel">┗ 分岐：何も変えなかったら…</div>
+      <div className="window shadow-window">
+        <div className="shadow-title pixel">
+          <PixelIcon name="skull" color="var(--muted)" size={14} /> {W.shadow}
+        </div>
+        {editing ? (
+          <>
+            <ShadowEndingField />
+            <button onClick={() => setEditing(false)}>閉じる</button>
+          </>
+        ) : text ? (
+          <button className="shadow-text" onClick={() => setEditing(true)} aria-label={`${W.shadow}を直す`}>
+            {text}
+          </button>
+        ) : (
+          <button className="add-child" onClick={() => setEditing(true)}>
+            ＋{W.shadow}を書く（任意）
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function AxisTree({ axis, goals, attack }: { axis: Axis; goals: Goal[]; attack: Attack }) {
   const [open, toggle] = useOpen(`axis:${axis.id}`, true);
   const ids = new Set(goals.map((g) => g.id));
   // 親がない（または消えた）目標が木の根になる。
@@ -69,7 +120,10 @@ function AxisTree({ axis, goals }: { axis: Axis; goals: Goal[] }) {
       <button className="route-head" onClick={toggle} aria-expanded={open}>
         <span className="caret">{open ? "▼" : "▶"}</span>
         <PixelIcon name="sword" color={axis.color} />
-        <span className="grow route-name">{axis.name}</span>
+        <span className="grow route-name">
+          {axis.name}
+          {axis.rule && <span className="route-rule">{W.rule}：{axis.rule}</span>}
+        </span>
         <span className="route-sum">
           {W.level.boss} {bosses.filter((g) => g.status === "done").length}/{bosses.length}　{W.level.quest}{" "}
           {quests.filter((g) => g.status === "done").length}/{quests.length}
@@ -78,7 +132,7 @@ function AxisTree({ axis, goals }: { axis: Axis; goals: Goal[] }) {
       {open && (
         <div className="route-body">
           {roots.map((g) => (
-            <Node key={g.id} goal={g} all={goals} />
+            <Node key={g.id} goal={g} all={goals} attack={attack} />
           ))}
           <AddChild axisId={axis.id} level="ending" label={`＋${W.level.ending}（最終ゴール）`} />
         </div>
@@ -87,13 +141,13 @@ function AxisTree({ axis, goals }: { axis: Axis; goals: Goal[] }) {
   );
 }
 
-function Node({ goal, all }: { goal: Goal; all: Goal[] }) {
+function Node({ goal, all, attack }: { goal: Goal; all: Goal[]; attack: Attack }) {
   const children = sortGoals(all.filter((g) => g.parentId === goal.id));
   const childLevel = LEVELS[LEVELS.indexOf(goal.level) + 1] as GoalLevel | undefined;
   // 最初は、エンディングと章は開き、ボスは今の四半期のものだけ開いておく。
   const initial = goal.level === "ending" || goal.level === "chapter" || goal.period === currentPeriod(goal.level);
   const [open, toggle] = useOpen(`goal:${goal.id}`, initial);
-  const hp = goal.level === "boss" ? bossHp(goal, all) : undefined;
+  const hp = goal.level === "boss" ? bossHp(goal, { goals: all, ...attack }) : undefined;
 
   return (
     <div className={`node level-${goal.level}`}>
@@ -109,7 +163,7 @@ function Node({ goal, all }: { goal: Goal; all: Goal[] }) {
         )}
         <div className="grow">
           <GoalItem goal={goal} showPeriod compact>
-            {hp !== undefined && <Gauge value={hp} max={1} color="var(--hp)" label="HP" />}
+            {hp && <BossGauge hp={hp} />}
           </GoalItem>
         </div>
       </div>
@@ -121,7 +175,7 @@ function Node({ goal, all }: { goal: Goal; all: Goal[] }) {
       {childLevel && open && (
         <div className="node-children" style={{ borderColor: COLOR[childLevel] }}>
           {children.map((c) => (
-            <Node key={c.id} goal={c} all={all} />
+            <Node key={c.id} goal={c} all={all} attack={attack} />
           ))}
           {goal.status !== "dropped" && (
             <AddChild axisId={goal.axisId} level={childLevel} parentId={goal.id} label={`＋${W.level[childLevel]}（${ADD_SPAN[childLevel]}）`} />

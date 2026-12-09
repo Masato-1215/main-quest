@@ -1017,3 +1017,166 @@ button.danger-solid {
   margin: 4px 0 8px;
   line-height: 1.6;
 }
+
+/* ---- 第2弾：アイデンティティ・影のエンディング・ルール・振り返り ---- */
+.profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 12px 0;
+}
+
+.field-label {
+  color: var(--gold);
+  font-size: 0.9rem;
+}
+
+.shadow-label {
+  color: var(--muted);
+}
+
+.identity {
+  margin: 10px 0 0;
+  font-size: 0.85rem;
+  color: var(--gold);
+  line-height: 1.5;
+}
+
+.fix-note {
+  font-size: 0.8rem;
+  color: var(--text);
+  border-left: 3px solid var(--gold);
+  padding: 2px 8px;
+  margin: 0 0 10px;
+}
+
+.review-link {
+  margin-top: 0;
+}
+
+.axis-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rule-input {
+  font-size: 0.85rem;
+  padding: 6px 10px;
+  min-height: 36px;
+}
+
+.route-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.route-rule {
+  font-family: var(--body);
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.boss-breakdown {
+  font-size: 0.72rem;
+  margin-top: 2px;
+}
+
+/* 地図のいちばん下：何も変えなかった未来 */
+.shadow-ending {
+  margin: 18px 0 8px;
+}
+
+.shadow-branch {
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin: 0 0 6px 4px;
+}
+
+.shadow-window {
+  border-color: var(--frame-dim);
+  background: #0b0d18;
+  filter: grayscale(0.6);
+}
+
+.shadow-title {
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+button.shadow-text,
+.shadow-text.static {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 2px dashed var(--frame-dim);
+  box-shadow: none;
+  color: var(--muted);
+  line-height: 1.7;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  font-size: 0.9rem;
+}
+
+.legend-shadow {
+  color: var(--frame-dim);
+}
+
+/* 振り返り */
+.month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.month-nav-label {
+  color: var(--gold);
+}
+
+.review-step {
+  margin-bottom: 14px;
+}
+
+.review-step h3 {
+  margin-top: 0;
+}
+
+.step-num {
+  color: var(--gold);
+}
+
+.review-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-left: 4px solid var(--frame-dim);
+  margin-bottom: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 0.9rem;
+}
+
+.review-sub {
+  margin: 12px 0 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.review-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  line-height: 1.8;
+  font-size: 0.9rem;
+}
+
+.review-boss {
+  margin-bottom: 10px;
+}

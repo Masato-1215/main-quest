@@ -15,7 +15,6 @@ export function HabitsToday({ date }: { date: string }) {
   if (habits.length === 0) return null;
 
   const month = monthOf(date);
-  const dayOfMonth = Number(date.slice(8, 10));
 
   async function toggle(habit: Habit) {
     const existing = checks.filter((c) => c.habitId === habit.id && c.date === date);
@@ -44,7 +43,7 @@ export function HabitsToday({ date }: { date: string }) {
                   {habit.minutesPerDay && <span className="target"> {habit.minutesPerDay}分</span>}
                 </div>
                 <div className="hint">
-                  今月 {days} / {dayOfMonth}
+                  今月 {days}日
                 </div>
               </div>
               <button className={done ? "check on" : "check"} onClick={() => toggle(habit)} aria-pressed={done}>

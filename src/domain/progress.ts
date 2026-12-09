@@ -1,3 +1,4 @@
+import { monthsOfQuarter } from "./dates";
 import type { Collections, Goal, GoalLevel } from "./types";
 
 // 経験値とレベルの計算。保存はせず、記録から毎回計算する（記録を消せば経験値も正しく戻る）。
@@ -61,15 +62,42 @@ export function statsOf(data: Pick<Data, "trainings" | "trainingLogs">): { stat:
   return [...counts].map(([stat, count]) => ({ stat, count }));
 }
 
+export type BossHp = {
+  /** 残りの HP（0〜1）。 */
+  hp: number;
+  /** つながるクエストのうち CLEAR した数と全体の数。 */
+  quests: { done: number; total: number };
+  /** その四半期の、そのルートの出撃の回数と目標回数（目標を決めた月の分だけ）。 */
+  sessions: { done: number; target: number };
+};
+
 /**
- * ボスの HP（0〜1）。下につながるクエストのうち、まだ CLEAR していない割合。
- * クエストがなければ undefined（HP がわからない＝まだ攻撃していない）。
+ * ボスの HP。四半期のあいだの攻撃でだんだん減る。
+ * 攻撃は2種類：つながるクエストの CLEAR と、その四半期にそのルートで出撃した回数（目標回数に対して）。
+ * 両方あれば半分ずつ、片方だけならその分だけで減らす。ボスを CLEAR したら 0。
+ * 攻撃の材料（クエストも目標回数も）がなければ HP は満タンのまま。
  */
-export function bossHp(boss: Goal, goals: Goal[]): number | undefined {
-  if (boss.status === "done") return 0;
-  const quests = goals.filter((g) => g.parentId === boss.id && g.status !== "dropped");
-  if (quests.length === 0) return undefined;
-  return quests.filter((q) => q.status !== "done").length / quests.length;
+export function bossHp(
+  boss: Goal,
+  data: { goals: Goal[]; workLogs?: Collections["workLogs"][]; monthPlans?: Collections["monthPlans"][] },
+): BossHp {
+  const quests = data.goals.filter((g) => g.parentId === boss.id && g.status !== "dropped");
+  const questDone = quests.filter((q) => q.status === "done").length;
+  const months = /^\d{4}-Q\d$/.test(boss.period) ? monthsOfQuarter(boss.period) : [];
+  const target = (data.monthPlans ?? [])
+    .filter((p) => months.includes(p.month))
+    .reduce((sum, p) => sum + (p.targets.find((t) => t.axisId === boss.axisId)?.sessions ?? 0), 0);
+  const sessionDone = (data.workLogs ?? []).filter((l) => l.axisId === boss.axisId && months.includes(l.date.slice(0, 7))).length;
+
+  const parts: number[] = [];
+  if (quests.length > 0) parts.push(questDone / quests.length);
+  if (target > 0) parts.push(Math.min(1, sessionDone / target));
+  const damage = parts.length === 0 ? 0 : parts.reduce((a, b) => a + b, 0) / parts.length;
+  return {
+    hp: boss.status === "done" ? 0 : 1 - damage,
+    quests: { done: questDone, total: quests.length },
+    sessions: { done: sessionDone, target },
+  };
 }
 
 function uniqueDays(keys: string[]): number {

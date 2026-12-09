@@ -36,6 +36,9 @@ class MainQuestDb extends Dexie {
     this.version(3).stores({ heroLooks: "id" });
     // version 4：見た目の細かい選択をやめ、職業選択（profiles）にした。
     this.version(4).stores({ heroLooks: null, profiles: "id" });
+    // version 5：月の振り返り（reviews）を足した。
+    // ルートのルール・アイデンティティ文・影のエンディングは任意の項目なので、表の作りは変えずに済む。
+    this.version(5).stores({ reviews: "id, month" });
   }
 }
 
@@ -78,6 +81,7 @@ export function createIndexedDbRepository(): Repository {
     trainings: collection("trainings"),
     trainingLogs: collection("trainingLogs"),
     profiles: collection("profiles"),
+    reviews: collection("reviews"),
     async replaceAll(data) {
       // 途中で失敗したときに半端な状態にならないよう、1つのトランザクションで行う。
       // Dexie の transaction は型が複雑すぎて TypeScript が解けないため、使う形だけに絞って呼ぶ。

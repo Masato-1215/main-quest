@@ -22,6 +22,20 @@ export function quarterOf(month: string): string {
   return `${month.slice(0, 4)}-Q${Math.ceil(m / 3)}`;
 }
 
+/** 四半期に含まれる月（"2027-Q2" → ["2027-04", "2027-05", "2027-06"]）。 */
+export function monthsOfQuarter(quarter: string): string[] {
+  const y = quarter.slice(0, 4);
+  const q = Number(quarter.slice(6));
+  return [1, 2, 3].map((i) => `${y}-${pad((q - 1) * 3 + i)}`);
+}
+
+/** 月を n か月ずらす（"2027-12", 1 → "2028-01"）。 */
+export function addMonths(month: string, n: number): string {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+}
+
 /** その月の日数。 */
 export function daysInMonth(month: string): number {
   const [y, m] = month.split("-").map(Number);

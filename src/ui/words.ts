@@ -19,6 +19,11 @@ export const W = {
   save: "セーブデータ",
   clear: "CLEAR",
   drop: "撤退",
+  shadow: "影のエンディング",
+  shadowQuestion: "何も変えなければ、5年後の普通の火曜日はどうなっている？",
+  identity: "アイデンティティ",
+  rule: "ルール",
+  review: "冒険の記録",
   level: {
     ending: "エンディング",
     chapter: "章",

@@ -3,9 +3,9 @@ import { formatMonth, monthOf, quarterOf, today } from "../domain/dates";
 import { createEntity } from "../domain/entity";
 import { bossHp } from "../domain/progress";
 import { sortAxes } from "../domain/sort";
-import type { Axis, Goal } from "../domain/types";
+import type { Axis, Goal, MonthPlan, WorkLog } from "../domain/types";
 import { useCollection, useRepository } from "../storage/RepositoryContext";
-import { Gauge } from "../ui/Gauge";
+import { BossGauge } from "../ui/BossGauge";
 import { GoalItem } from "../ui/GoalItem";
 import { PixelIcon } from "../ui/PixelIcon";
 import { QuickAdd } from "../ui/QuickAdd";
@@ -18,6 +18,8 @@ import { W } from "../ui/words";
 export function QuestScreen() {
   const axes = sortAxes(useCollection("axes"));
   const goals = useCollection("goals") ?? [];
+  const workLogs = useCollection("workLogs") ?? [];
+  const monthPlans = useCollection("monthPlans") ?? [];
   const [month, setMonth] = useState(monthOf(today()));
 
   const quests = goals.filter((g) => g.level === "quest" && g.period === month);
@@ -41,13 +43,25 @@ export function QuestScreen() {
       </p>
       {axes.length === 0 && <p className="hint">{W.menu}で{W.axis}を作ろう</p>}
       {axes.map((axis) => (
-        <AxisQuests key={axis.id} axis={axis} month={month} goals={goals} />
+        <AxisQuests key={axis.id} axis={axis} month={month} goals={goals} workLogs={workLogs} monthPlans={monthPlans} />
       ))}
     </section>
   );
 }
 
-function AxisQuests({ axis, month, goals }: { axis: Axis; month: string; goals: Goal[] }) {
+function AxisQuests({
+  axis,
+  month,
+  goals,
+  workLogs,
+  monthPlans,
+}: {
+  axis: Axis;
+  month: string;
+  goals: Goal[];
+  workLogs: WorkLog[];
+  monthPlans: MonthPlan[];
+}) {
   const repo = useRepository();
   const quarter = quarterOf(month);
   const bosses = goals.filter((g) => g.axisId === axis.id && g.level === "boss" && g.period === quarter);
@@ -68,18 +82,14 @@ function AxisQuests({ axis, month, goals }: { axis: Axis; month: string; goals: 
         <PixelIcon name="sword" color={axis.color} /> {axis.name}
       </h3>
       {bosses.map((boss) => {
-        const hp = bossHp(boss, goals);
+        const hp = bossHp(boss, { goals, workLogs, monthPlans });
         return (
           <div key={boss.id} className="boss">
             <div className="boss-label">
               <PixelIcon name="skull" color="var(--hp)" /> {W.level.boss}：{boss.title}
               {boss.status === "done" && <span className="tag defeated">撃破</span>}
             </div>
-            {hp !== undefined ? (
-              <Gauge value={hp} max={1} color="var(--hp)" label="HP" />
-            ) : (
-              <p className="hint">HP ???</p>
-            )}
+            <BossGauge hp={hp} />
             {boss.doneWhen && (
               <div className="hint">
                 {W.doneWhen}：{boss.doneWhen}

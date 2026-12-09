@@ -3,6 +3,8 @@ import { exportBackup, importBackup } from "../storage/backup";
 import { lastExportAt, lastMirrorAt, markExported } from "../storage/mirror";
 import { useFeedback } from "../ui/Feedback";
 import { Guide } from "./Guide";
+import { IdentityField, ShadowEndingField } from "./ProfileFields";
+import type { ScreenKey } from "../App";
 import { useRepository } from "../storage/RepositoryContext";
 import { AxesEditor } from "./AxesEditor";
 import { HabitsEditor } from "./HabitsEditor";
@@ -13,7 +15,7 @@ import { W } from "../ui/words";
 
 // 設定画面：軸と毎日の習慣の管理、全データの書き出し／読み込み。
 
-export function SettingsScreen() {
+export function SettingsScreen({ onOpen }: { onOpen: (screen: ScreenKey) => void }) {
   const repo = useRepository();
   const fileInput = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<string>();
@@ -75,10 +77,18 @@ export function SettingsScreen() {
         </span>
         ▶
       </button>
+      <button className="menu-link" onClick={() => onOpen("review")}>
+        <span>
+          <PixelIcon name="book" color="var(--gold)" /> 今月の振り返り（{W.review}）
+        </span>
+        ▶
+      </button>
       <h3>
-        <PixelIcon name="heart" /> 職業
+        <PixelIcon name="heart" /> 主人公
       </h3>
       <ClassPicker />
+      <IdentityField />
+      <ShadowEndingField />
       <h3>
         <PixelIcon name="sword" /> {W.axis}
       </h3>
