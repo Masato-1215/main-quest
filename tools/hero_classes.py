@@ -265,7 +265,93 @@ def healer():
     shade_right(g,'w','W',21)
     return g
 
-CLASSES={'knight':knight(),'mage':mage2(),'paladin':paladin(),'healer':healer()}
+def base_body(g, armor='m', armor2='M', tabard='b', emblem='y'):
+    """騎士と同じ体つき（胴・肩当て・脚）。職業ごとに色と紋章だけ変える。"""
+    legs(g,armor2,'k')
+    rect(g,10,17,21,25,armor); rect(g,9,19,22,24,armor)
+    rect(g,10,23,21,23,'t'); put(g,15,23,'g'); put(g,16,23,'g')
+    rect(g,12,18,19,22,tabard); rect(g,12,24,19,25,tabard)
+    ellipse(g,9.5,18.5,2.6,2,armor); ellipse(g,22.5,18.5,2.6,2,armor)
+    rect(g,22,20,23,24,armor2); rect(g,22,25,23,25,'s')
+
+def mage3():
+    g=blank()
+    base_body(g,'b','B','v','p')
+    # robe skirt over legs
+    for y in range(24,29):
+        w=(y-24)//2
+        rect(g,10-w,y,21+w,y,'b')
+    rect(g,15,18,16,28,'y')
+    rect(g,13,20,18,20,'y')
+    # deep cowl: same silhouette as the knight's helm
+    ellipse(g,16,10.5,7.5,7.2,'b'); rect(g,9,11,22,16,'b')
+    # pointed tip falling back
+    line(g,[(16,3),(17,2),(18,2),(19,1),(20,1),(21,2),(22,3),(23,4)],'b')
+    # shadowed face with glowing eyes
+    ellipse(g,16,13,5.2,3.6,'d'); rect(g,12,12,20,16,'d')
+    rect(g,12,13,13,13,'p'); rect(g,18,13,19,13,'p')
+    rect(g,10,9,21,9,'y')  # gold band
+    put(g,15,8,'p'); put(g,16,8,'p')
+    # grimoire (left), like the knight's shield position
+    rect(g,3,19,9,25,'v'); rect(g,4,20,8,24,'V'); rect(g,5,21,7,23,'y'); put(g,6,22,'p')
+    # staff (right) with crystal, like the knight's sword
+    rect(g,24,8,24,27,'t'); rect(g,25,9,25,27,'k')
+    ellipse(g,24.5,5.5,2,2.5,'p'); put(g,24,4,'E')
+    rect(g,22,23,27,23,'g')
+    shade_right(g,'b','B',20)
+    return g
+
+def paladin2():
+    g=blank()
+    base_body(g,'m','M','w','y')
+    rect(g,15,18,16,22,'y'); rect(g,13,20,18,20,'y')  # gold cross on white tabard
+    ellipse(g,9.5,18.5,2.6,2,'y'); ellipse(g,22.5,18.5,2.6,2,'y')  # gold pauldrons
+    # great helm (white/gold) with cross-shaped visor
+    ellipse(g,16,10.5,7.5,7.2,'w'); rect(g,9,11,22,16,'w')
+    rect(g,10,12,21,12,'e'); rect(g,15,10,16,16,'e')
+    put(g,12,12,'E'); put(g,19,12,'E')
+    rect(g,10,15,21,15,'W'); rect(g,9,16,22,16,'y')
+    rect(g,15,3,16,8,'y')  # crest ridge
+    # wings
+    line(g,[(8,7),(7,6),(6,5),(5,4),(7,7),(6,6),(5,6),(6,7)],'w')
+    line(g,[(23,7),(24,6),(25,5),(26,4),(24,7),(25,6),(26,6),(25,7)],'w')
+    # tower shield (left) with sun
+    rect(g,3,16,10,25,'w'); rect(g,4,26,9,26,'w'); rect(g,5,27,8,27,'w')
+    rect(g,4,17,9,25,'W') if False else None
+    ellipse(g,6.5,21,2.2,2.2,'y')
+    for x,y in [(6,17),(6,25),(3,21),(10,21)]: put(g,x,y,'y')
+    # warhammer (right)
+    rect(g,24,8,24,25,'t'); rect(g,22,4,27,7,'M'); rect(g,23,5,26,6,'m'); put(g,24,3,'M')
+    rect(g,22,23,26,23,'g')
+    shade_right(g,'w','W',20); shade_right(g,'m','M',20)
+    return g
+
+def healer2():
+    g=blank()
+    base_body(g,'m','M','w','b')
+    rect(g,15,18,16,22,'b'); rect(g,13,20,18,20,'b')  # teal cross
+    # robe tails
+    for y in range(24,29):
+        w=(y-24)//2
+        rect(g,11-w,y,20+w,y,'w')
+    rect(g,15,24,16,28,'b')
+    # hooded coif with metal circlet, face in shadow + cloth mask
+    ellipse(g,16,10.5,7.5,7.2,'w'); rect(g,9,11,22,16,'w')
+    ellipse(g,16,12.5,5.2,3.8,'d')
+    rect(g,12,12,13,12,'E'); rect(g,18,12,19,12,'E')
+    rect(g,11,14,20,16,'b')  # mask
+    rect(g,10,9,21,9,'m'); put(g,15,8,'b'); put(g,16,8,'b'); put(g,15,9,'b'); put(g,16,9,'b')
+    # lantern (left)
+    rect(g,6,17,6,19,'k'); rect(g,4,20,8,25,'k'); rect(g,5,21,7,24,'y'); put(g,6,22,'E')
+    # staff (right) with ring and cross
+    rect(g,24,9,24,27,'t')
+    line(g,[(23,3),(24,3),(25,3),(22,4),(26,4),(22,5),(26,5),(22,6),(26,6),(23,7),(24,7),(25,7)],'m')
+    put(g,24,5,'b'); put(g,24,4,'b'); put(g,24,6,'b'); put(g,23,5,'b'); put(g,25,5,'b')
+    rect(g,22,23,26,23,'g')
+    shade_right(g,'w','W',21)
+    return g
+
+CLASSES={'knight':knight(),'mage':mage3(),'paladin':paladin2(),'healer':healer2()}
 def cape():
     g=blank()
     for y in range(18,29):
