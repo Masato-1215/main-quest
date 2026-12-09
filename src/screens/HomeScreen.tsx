@@ -16,6 +16,7 @@ import { AxesEditor } from "./AxesEditor";
 import { Guide } from "./Guide";
 import { IdentityField, ShadowEndingField } from "./ProfileFields";
 import { TargetsEditor } from "./TargetsEditor";
+import { TemplatePicker } from "./TemplatePicker";
 import { useProfile } from "../ui/profile";
 import { HabitsToday } from "./HabitsToday";
 import { TrainingToday } from "./TrainingToday";
@@ -102,8 +103,10 @@ export function HomeScreen({ onOpen }: { onOpen: (screen: ScreenKey) => void }) 
             </button>
           </p>
           {showShadow && <ShadowEndingField />}
-          <p className="pixel onboard-step">進む{W.axis}を作ろう（例：作家・個人開発・本業）</p>
-          <AxesEditor />
+          <p className="pixel onboard-step">進む{W.axis}を作ろう</p>
+          <p className="hint">テンプレートから選ぶか、自分で書く。いくつでも作れます。</p>
+          <TemplatePicker />
+          <AxesEditor showRules={false} showAdd={false} />
           {axes.length === 0 && (
             <p className="disabled-reason" role="note">
               ▲ {W.axis}を1つ以上追加すると出発できます

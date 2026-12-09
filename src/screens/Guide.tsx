@@ -65,6 +65,10 @@ export function Guide() {
         <dd>
           上が未来、下が今。{W.level.ending} › {W.level.chapter} › {W.level.boss} › {W.level.quest} の順に細かくなる。
         </dd>
+        <dt>ホーム画面に追加</dt>
+        <dd>
+          iPhone：Safariで開き、共有ボタン（□↑）→「ホーム画面に追加」。Android：Chromeのメニュー（︙）→「ホーム画面に追加」または「アプリをインストール」。アプリのように全画面で開ける。
+        </dd>
         <dt>{W.save}</dt>
         <dd>データはこの端末の中に2か所（本体と控え）保存される。機種変更や念のための保存には「書き出す」を使う。</dd>
       </dl>

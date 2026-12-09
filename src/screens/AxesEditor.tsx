@@ -9,7 +9,7 @@ import { W } from "../ui/words";
 
 // 軸の管理。軸の名前・色・数・並び順は、すべてユーザーが決める。
 
-export function AxesEditor({ showRules = true }: { showRules?: boolean }) {
+export function AxesEditor({ showRules = true, showAdd = true }: { showRules?: boolean; showAdd?: boolean }) {
   const repo = useRepository();
   const { confirm } = useFeedback();
   const axes = sortAxes(useCollection("axes"));
@@ -38,15 +38,17 @@ export function AxesEditor({ showRules = true }: { showRules?: boolean }) {
   }
 
   async function remove(axis: Axis) {
+    // ルートを消すと、そのルートの目標は地図にもクエストにも出なくなるので、一緒に消す（件数を先に伝える）。
     const logs = (await repo.workLogs.list()).filter((l) => l.axisId === axis.id);
-    const warning = logs.length > 0 ? `\nこのルートの出撃記録 ${logs.length} 件も消えます。` : "";
-    if (
-      !(await confirm(`ルート「${axis.name}」を削除しますか？${warning}\n地図の目標は残ります。`, {
-        okLabel: "削除する",
-        danger: true,
-      }))
-    )
-      return;
+    const goals = (await repo.goals.list()).filter((g) => g.axisId === axis.id);
+    const parts = [goals.length > 0 && `地図の目標 ${goals.length} 件`, logs.length > 0 && `出撃記録 ${logs.length} 件`].filter(Boolean);
+    const warning = parts.length > 0 ? `\nこのルートの${parts.join("と")}も消えます。` : "";
+    const ok = await confirm(`ルート「${axis.name}」を削除しますか？${warning}\n心配なら、先にメニューの「書き出す」で保存できます。`, {
+      okLabel: "削除する",
+      danger: true,
+    });
+    if (!ok) return;
+    await repo.goals.removeMany(goals.map((g) => g.id));
     await repo.workLogs.removeMany(logs.map((l) => l.id));
     await repo.axes.remove(axis.id);
   }
@@ -98,21 +100,23 @@ export function AxesEditor({ showRules = true }: { showRules?: boolean }) {
           </li>
         ))}
       </ul>
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          add();
-        }}
-      >
-        <input
-          className="grow"
-          placeholder="新しいルート（例：個人開発）"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <button type="submit">追加</button>
-      </form>
+      {showAdd && (
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            add();
+          }}
+        >
+          <input
+            className="grow"
+            placeholder="新しいルート（例：個人開発）"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <button type="submit">追加</button>
+        </form>
+      )}
     </div>
   );
 }
