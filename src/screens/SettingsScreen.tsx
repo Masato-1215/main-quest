@@ -3,7 +3,7 @@ import { exportBackup, importBackup } from "../storage/backup";
 import { useRepository } from "../storage/RepositoryContext";
 import { AxesEditor } from "./AxesEditor";
 import { HabitsEditor } from "./HabitsEditor";
-import { HeroLookEditor } from "./HeroLookEditor";
+import { ClassPicker } from "./ClassPicker";
 import { TrainingsEditor } from "./TrainingsEditor";
 import { PixelIcon } from "../ui/PixelIcon";
 import { W } from "../ui/words";
@@ -43,9 +43,9 @@ export function SettingsScreen() {
         <PixelIcon name="gear" color="var(--gold)" size={24} /> {W.menu}
       </h2>
       <h3>
-        <PixelIcon name="heart" /> 主人公
+        <PixelIcon name="heart" /> 職業
       </h3>
-      <HeroLookEditor />
+      <ClassPicker />
       <h3>
         <PixelIcon name="sword" /> {W.axis}
       </h3>

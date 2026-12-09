@@ -11,7 +11,7 @@ import { PixelIcon, type IconName } from "../ui/PixelIcon";
 import { QuickAdd } from "../ui/QuickAdd";
 import { LEVELS, W } from "../ui/words";
 
-// 冒険の地図：エンディング → 章 → ボス → クエスト を、ジョブごとに木の形で見せる。
+// 冒険の地図：エンディング → 章 → ボス → クエスト を、ルートごとに木の形で見せる。
 // どの目標の下にも「＋」で1つ下の段階を1行で足せる。どの段階から書き始めてもいい
 // （エンディングが決まっていなくても、ボスやクエストだけで遊べる）。
 

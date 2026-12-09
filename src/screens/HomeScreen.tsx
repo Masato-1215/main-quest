@@ -7,7 +7,8 @@ import { sortAxes } from "../domain/sort";
 import type { Axis, MonthPlan, WorkLog } from "../domain/types";
 import { useCollection, useRepository } from "../storage/RepositoryContext";
 import { Gauge } from "../ui/Gauge";
-import { HeroSprite, heroTitle } from "../ui/Hero";
+import { HeroSprite, heroTitle, useHeroClass } from "../ui/Hero";
+import { ClassPicker } from "./ClassPicker";
 import { PixelIcon } from "../ui/PixelIcon";
 import { W } from "../ui/words";
 import { AxesEditor } from "./AxesEditor";
@@ -15,13 +16,13 @@ import { HabitsToday } from "./HabitsToday";
 import { TrainingToday } from "./TrainingToday";
 
 // 拠点（ホーム）。毎日開く画面なので「記録が数秒で終わる」ことを最優先にする。
-// 上に主人公のレベル、その下にジョブごとの出撃ボタン、デイリー、修練を並べる。
+// 上に主人公のレベル、その下にルートごとの出撃ボタン、デイリー、修練を並べる。
 
 export function HomeScreen({ onOpen }: { onOpen: (tab: TabKey) => void }) {
   const repo = useRepository();
   const rawAxes = useCollection("axes");
   const axes = sortAxes(rawAxes);
-  // 最初に開いたときジョブが0なら「冒険の準備」を出し、ジョブを作り終えて出発を押すまで続ける。
+  // 最初に開いたときルートが0なら「冒険の準備」を出し、ルートを作り終えて出発を押すまで続ける。
   const [onboarding, setOnboarding] = useState<boolean>();
   useEffect(() => {
     if (rawAxes && onboarding === undefined) setOnboarding(rawAxes.length === 0);
@@ -35,6 +36,7 @@ export function HomeScreen({ onOpen }: { onOpen: (tab: TabKey) => void }) {
   const [date, setDate] = useState(today());
   const [editingTargets, setEditingTargets] = useState(false);
   const [toast, setToast] = useState<string>();
+  const heroClass = useHeroClass();
 
   const month = monthOf(date);
   const plan = plans.find((p) => p.month === month);
@@ -69,8 +71,10 @@ export function HomeScreen({ onOpen }: { onOpen: (tab: TabKey) => void }) {
         <div className="window">
           <div className="hero-row">
             <HeroSprite level={1} />
-            <p className="speech pixel">人生を1本のRPGにしよう。まず{W.axis}を作ってくれ！</p>
+            <p className="speech pixel">人生を1本のRPGにしよう。まず職業を選んでくれ！</p>
           </div>
+          <ClassPicker />
+          <p className="pixel onboard-step">進む{W.axis}を作ろう（例：作家・個人開発・本業）</p>
           <AxesEditor />
           <button className="primary" disabled={axes.length === 0} onClick={() => setOnboarding(false)}>
             冒険に出る ▶
@@ -97,7 +101,7 @@ export function HomeScreen({ onOpen }: { onOpen: (tab: TabKey) => void }) {
         <div className="hero-row">
           <HeroSprite level={hero.level} />
           <div className="grow">
-            <div className="pixel hero-title">{heroTitle(hero.level)}</div>
+            <div className="pixel hero-title">{heroTitle(heroClass, hero.level)}</div>
             <div className="hero-head">
               <span className="pixel hero-lv">Lv {hero.level}</span>
               <span className="hint">あと {hero.next - hero.current} EXP</span>
@@ -198,7 +202,7 @@ function heroLine({ sessionsToday, questsLeft, hasQuests }: { sessionsToday: num
   return `いい調子！ 残りクエスト ${questsLeft}`;
 }
 
-/** 目標回数のうち、まだ届いていない分の合計。目標を超えたジョブの分は、他のジョブの不足に回さない。 */
+/** 目標回数のうち、まだ届いていない分の合計。目標を超えたルートの分は、他のルートの不足に回さない。 */
 function remaining(plan: MonthPlan, axes: Axis[], monthLogs: WorkLog[]): number {
   return axes.reduce((sum, axis) => {
     const target = plan.targets.find((t) => t.axisId === axis.id)?.sessions ?? 0;

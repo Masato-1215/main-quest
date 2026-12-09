@@ -7,7 +7,7 @@ import type { GoalLevel } from "../domain/types";
 export const W = {
   appName: "MAIN QUEST",
   home: "拠点",
-  axis: "ジョブ",
+  axis: "ルート",
   session: "出撃",
   sessionDone: "出撃済",
   habit: "デイリー",

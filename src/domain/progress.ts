@@ -28,7 +28,7 @@ export function levelOf(exp: number): { level: number; current: number; next: nu
 
 type Data = { [K in keyof Collections]: Collections[K][] };
 
-/** ジョブごとの経験値（出撃＋そのジョブの目標の CLEAR）。 */
+/** ルートごとの経験値（出撃＋そのルートの目標の CLEAR）。 */
 export function axisExp(data: Pick<Data, "workLogs" | "goals">, axisId: string): number {
   const sessions = data.workLogs.filter((l) => l.axisId === axisId).length * EXP.session;
   const goals = data.goals
@@ -37,7 +37,7 @@ export function axisExp(data: Pick<Data, "workLogs" | "goals">, axisId: string):
   return sessions + goals;
 }
 
-/** 主人公（全体）の経験値：すべてのジョブ＋デイリー＋修練。 */
+/** 主人公（全体）の経験値：すべてのルート＋デイリー＋修練。 */
 export function heroExp(data: Pick<Data, "workLogs" | "goals" | "habitChecks" | "trainingLogs">): number {
   const goals = data.goals.filter((g) => g.status === "done").reduce((sum, g) => sum + EXP.goal[g.level], 0);
   return (

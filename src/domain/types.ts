@@ -1,5 +1,5 @@
 // アプリが扱うデータの形。
-// ここには「誰のデータか」に関係する値（ジョブの名前や回数など）を一切書かない。
+// ここには「誰のデータか」に関係する値（ルートの名前や回数など）を一切書かない。
 // それらはすべてユーザーが画面で入れるデータとして保存する。
 
 /** すべてのデータに共通する項目。将来のクラウド同期で「どれが新しいか」を判断するのに使う。 */
@@ -9,7 +9,7 @@ export type Entity = {
   updatedAt: string;
 };
 
-/** ジョブ：並行して進める分野（例：作家、個人開発、本業）。 */
+/** ルート：並行して進める分野（例：作家、個人開発、本業）。 */
 export type Axis = Entity & {
   name: string;
   color: string;
@@ -44,7 +44,7 @@ export type Goal = Entity & {
   doneAt?: string; // CLEAR にした日時
 };
 
-/** 月ごとの、ジョブごとの出撃の目標回数。 */
+/** 月ごとの、ルートごとの出撃の目標回数。 */
 export type MonthPlan = Entity & {
   month: string; // "2027-01"
   targets: { axisId: string; sessions: number }[];
@@ -86,12 +86,11 @@ export type TrainingLog = Entity & {
   date: string;
 };
 
-/** 主人公の見た目。1人分だけ持つ（id は "hero"）。 */
-export type HeroLook = Entity & {
-  hairStyle: "short" | "long" | "pony";
-  hairColor: string;
-  outfitColor: string;
-  skinColor: string;
+export type HeroClass = "knight" | "mage" | "ranger" | "lancer";
+
+/** 主人公の設定。1人分だけ持つ（id は "hero"）。 */
+export type Profile = Entity & {
+  heroClass: HeroClass;
 };
 
 /** 保存するデータの種類と、その型の対応表。保存の窓口と書き出しファイルで共通に使う。 */
@@ -104,7 +103,7 @@ export type Collections = {
   habitChecks: HabitCheck;
   trainings: Training;
   trainingLogs: TrainingLog;
-  heroLooks: HeroLook;
+  profiles: Profile;
 };
 
 export type CollectionName = keyof Collections;
@@ -118,5 +117,5 @@ export const COLLECTION_NAMES: CollectionName[] = [
   "habitChecks",
   "trainings",
   "trainingLogs",
-  "heroLooks",
+  "profiles",
 ];

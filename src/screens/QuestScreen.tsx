@@ -11,7 +11,7 @@ import { PixelIcon } from "../ui/PixelIcon";
 import { QuickAdd } from "../ui/QuickAdd";
 import { W } from "../ui/words";
 
-// クエスト：今月のクエストを、ジョブごとに1行で足して、CLEAR していく画面。
+// クエスト：今月のクエストを、ルートごとに1行で足して、CLEAR していく画面。
 // 上に「今の四半期のボス」を出し、クエストを CLEAR するとボスの HP が減る。
 // 量（出撃回数）ではなく、目標に近づいたかをここで見る。
 
