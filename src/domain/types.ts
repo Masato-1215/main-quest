@@ -86,7 +86,7 @@ export type TrainingLog = Entity & {
   date: string;
 };
 
-export type HeroClass = "knight" | "mage" | "ranger" | "lancer";
+export type HeroClass = "knight" | "mage" | "paladin" | "healer";
 
 /** 主人公の設定。1人分だけ持つ（id は "hero"）。 */
 export type Profile = Entity & {

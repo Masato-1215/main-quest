@@ -9,14 +9,15 @@ import { Gauge } from "../ui/Gauge";
 import { GoalItem } from "../ui/GoalItem";
 import { PixelIcon, type IconName } from "../ui/PixelIcon";
 import { QuickAdd } from "../ui/QuickAdd";
+import { useOpen } from "../ui/useOpen";
 import { LEVELS, W } from "../ui/words";
 
 // 冒険の地図：エンディング → 章 → ボス → クエスト を、ルートごとに木の形で見せる。
-// どの目標の下にも「＋」で1つ下の段階を1行で足せる。どの段階から書き始めてもいい
-// （エンディングが決まっていなくても、ボスやクエストだけで遊べる）。
+// ルートごと、目標ごとに ▶／▼ で開いたり閉じたりできる。開閉の状態は端末に覚えておく。
+// 段階は枠の色で見分ける（金：エンディング、青：章、赤：ボス、灰：クエスト）。
 
 const ICON: Record<GoalLevel, IconName> = { ending: "crown", chapter: "book", boss: "skull", quest: "scroll" };
-const COLOR: Record<GoalLevel, string> = { ending: "var(--gold)", chapter: "var(--mp)", boss: "var(--hp)", quest: "var(--text)" };
+const COLOR: Record<GoalLevel, string> = { ending: "var(--gold)", chapter: "var(--mp)", boss: "var(--hp)", quest: "var(--muted)" };
 
 export function MapScreen() {
   const axes = sortAxes(useCollection("axes"));
@@ -35,18 +36,32 @@ export function MapScreen() {
 }
 
 function AxisTree({ axis, goals }: { axis: Axis; goals: Goal[] }) {
+  const [open, toggle] = useOpen(`axis:${axis.id}`, true);
   const ids = new Set(goals.map((g) => g.id));
   // 親がない（または消えた）目標が木の根になる。
   const roots = sortGoals(goals.filter((g) => !g.parentId || !ids.has(g.parentId)));
+  const bosses = goals.filter((g) => g.level === "boss" && g.status !== "dropped");
+  const quests = goals.filter((g) => g.level === "quest" && g.status !== "dropped");
+
   return (
-    <div className="axis-block" style={{ borderLeftColor: axis.color }}>
-      <h3>
-        <PixelIcon name="sword" color={axis.color} /> {axis.name}
-      </h3>
-      {roots.map((g) => (
-        <Node key={g.id} goal={g} all={goals} />
-      ))}
-      <AddChild axisId={axis.id} level="ending" label={`${W.level.ending}を決める`} />
+    <div className="route" style={{ borderColor: axis.color }}>
+      <button className="route-head" onClick={toggle} aria-expanded={open}>
+        <span className="caret">{open ? "▼" : "▶"}</span>
+        <PixelIcon name="sword" color={axis.color} />
+        <span className="grow route-name">{axis.name}</span>
+        <span className="route-sum">
+          {W.level.boss} {bosses.filter((g) => g.status === "done").length}/{bosses.length}　{W.level.quest}{" "}
+          {quests.filter((g) => g.status === "done").length}/{quests.length}
+        </span>
+      </button>
+      {open && (
+        <div className="route-body">
+          {roots.map((g) => (
+            <Node key={g.id} goal={g} all={goals} />
+          ))}
+          <AddChild axisId={axis.id} level="ending" label={`＋${W.level.ending}`} />
+        </div>
+      )}
     </div>
   );
 }
@@ -54,27 +69,44 @@ function AxisTree({ axis, goals }: { axis: Axis; goals: Goal[] }) {
 function Node({ goal, all }: { goal: Goal; all: Goal[] }) {
   const children = sortGoals(all.filter((g) => g.parentId === goal.id));
   const childLevel = LEVELS[LEVELS.indexOf(goal.level) + 1] as GoalLevel | undefined;
+  // 最初は、エンディングと章は開き、ボスは今の四半期のものだけ開いておく。
+  const initial = goal.level === "ending" || goal.level === "chapter" || goal.period === currentPeriod(goal.level);
+  const [open, toggle] = useOpen(`goal:${goal.id}`, initial);
   const hp = goal.level === "boss" ? bossHp(goal, all) : undefined;
+
   return (
     <div className={`node level-${goal.level}`}>
       <div className="node-head">
-        <span className="node-icon">
-          <PixelIcon name={ICON[goal.level]} color={COLOR[goal.level]} />
-        </span>
+        {childLevel ? (
+          <button className="caret-btn" onClick={toggle} aria-expanded={open} aria-label={open ? "閉じる" : "開く"}>
+            {open ? "▼" : "▶"}
+          </button>
+        ) : (
+          <span className="caret-space">
+            <PixelIcon name={ICON[goal.level]} color={COLOR[goal.level]} size={14} />
+          </span>
+        )}
         <div className="grow">
-          <GoalItem goal={goal} showPeriod>
+          <GoalItem goal={goal} showPeriod compact>
             {hp !== undefined && <Gauge value={hp} max={1} color="var(--hp)" label="HP" />}
           </GoalItem>
         </div>
       </div>
-      <div className="node-children">
-        {children.map((c) => (
-          <Node key={c.id} goal={c} all={all} />
-        ))}
-        {childLevel && goal.status !== "dropped" && (
-          <AddChild axisId={goal.axisId} level={childLevel} parentId={goal.id} label={`＋${W.level[childLevel]}`} />
-        )}
-      </div>
+      {childLevel && !open && children.length > 0 && (
+        <button className="folded" onClick={toggle}>
+          … {W.level[childLevel]} {children.length}件
+        </button>
+      )}
+      {childLevel && open && (
+        <div className="node-children" style={{ borderColor: COLOR[childLevel] }}>
+          {children.map((c) => (
+            <Node key={c.id} goal={c} all={all} />
+          ))}
+          {goal.status !== "dropped" && (
+            <AddChild axisId={goal.axisId} level={childLevel} parentId={goal.id} label={`＋${W.level[childLevel]}`} />
+          )}
+        </div>
+      )}
     </div>
   );
 }

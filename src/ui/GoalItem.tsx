@@ -11,7 +11,18 @@ import { W } from "./words";
 const NEXT: Record<GoalStatus, GoalStatus> = { open: "done", done: "dropped", dropped: "open" };
 const LABEL: Record<GoalStatus, string> = { open: "挑戦中", done: `✓ ${W.clear}`, dropped: W.drop };
 
-export function GoalItem({ goal, showPeriod, children }: { goal: Goal; showPeriod?: boolean; children?: React.ReactNode }) {
+export function GoalItem({
+  goal,
+  showPeriod,
+  compact,
+  children,
+}: {
+  goal: Goal;
+  showPeriod?: boolean;
+  /** 地図用の小さい表示 */
+  compact?: boolean;
+  children?: React.ReactNode;
+}) {
   const repo = useRepository();
   const [editing, setEditing] = useState(false);
 
@@ -23,10 +34,15 @@ export function GoalItem({ goal, showPeriod, children }: { goal: Goal; showPerio
   if (editing) return <GoalEditor goal={goal} onClose={() => setEditing(false)} />;
 
   return (
-    <div className={`goal ${goal.status} level-${goal.level}`}>
+    <div className={`goal ${goal.status} level-${goal.level}${compact ? " compact" : ""}`}>
       <button className="goal-body" onClick={() => setEditing(true)} aria-label={`${goal.title}を編集`}>
         <div className="goal-title">
-          {showPeriod && <span className="tag">{formatPeriod(goal.period)}</span>}
+          {showPeriod && (
+            <span className="tag">
+              {compact && `${W.level[goal.level]} `}
+              {formatPeriod(goal.period)}
+            </span>
+          )}
           {goal.title}
         </div>
         {goal.doneWhen && (

@@ -7,24 +7,26 @@ import { CAPE, CLASS_SPRITES } from "./heroLayers";
 // レベルが上がると装備が変わる：Lv5 でマント、Lv10 で黄金の装備、Lv20 で光をまとう。
 
 export const HERO_CLASSES: { value: HeroClass; name: string; titles: [string, string, string, string] }[] = [
-  { value: "knight", name: "騎士", titles: ["見習い騎士", "騎士", "聖騎士", "伝説の騎士"] },
+  { value: "knight", name: "騎士", titles: ["見習い騎士", "騎士", "騎士団長", "伝説の騎士"] },
   { value: "mage", name: "魔導士", titles: ["見習い魔導士", "魔導士", "大魔導士", "伝説の賢者"] },
-  { value: "ranger", name: "狩人", titles: ["見習い狩人", "狩人", "森の守り手", "伝説の射手"] },
-  { value: "lancer", name: "槍兵", titles: ["新兵", "槍兵", "槍の将", "伝説の槍使い"] },
+  { value: "paladin", name: "聖騎士", titles: ["見習い聖騎士", "聖騎士", "聖騎士長", "伝説の聖騎士"] },
+  { value: "healer", name: "ヒーラー", titles: ["見習いヒーラー", "ヒーラー", "ハイヒーラー", "伝説のヒーラー"] },
 ];
 
-/** 職業ごとの服の色。 */
-const CLASS_COLOR: Record<HeroClass, [string, string]> = {
-  knight: ["#3b5bdb", "#28409e"],
-  mage: ["#7b3fc4", "#552a8c"],
-  ranger: ["#2f8a4a", "#1f6234"],
-  lancer: ["#c92a3e", "#8f1f33"],
+/** 職業ごとの服の色（明るい色・影の色）と髪の色。 */
+const CLASS_COLOR: Record<HeroClass, { b: string; B: string; h: string }> = {
+  knight: { b: "#3b5bdb", B: "#28409e", h: "#6b3f2a" },
+  mage: { b: "#7b3fc4", B: "#552a8c", h: "#f08ab4" },
+  paladin: { b: "#e6eaf2", B: "#b8bfcc", h: "#e8c15a" },
+  healer: { b: "#5cc8c0", B: "#3a9a93", h: "#c98a52" },
 };
 
 /** 選ばれている職業（まだなら騎士）。 */
 export function useHeroClass(): HeroClass {
   const profiles = useCollection("profiles");
-  return profiles?.find((p) => p.id === "hero")?.heroClass ?? "knight";
+  const saved = profiles?.find((p) => p.id === "hero")?.heroClass;
+  // 以前の版にあった職業（今はない）が保存されていたら、騎士にする。
+  return HERO_CLASSES.some((c) => c.value === saved) ? saved! : "knight";
 }
 
 export function heroTitle(heroClass: HeroClass, level: number): string {
@@ -77,7 +79,7 @@ function compose(heroClass: HeroClass, level: number): string[][] {
 
 function paletteOf(heroClass: HeroClass, level: number): Record<string, string> {
   const golden = level >= 10;
-  const [b, B] = CLASS_COLOR[heroClass];
+  const { b, B, h } = CLASS_COLOR[heroClass];
   return {
     o: "#101020",
     s: "#f2c49b",
@@ -86,6 +88,10 @@ function paletteOf(heroClass: HeroClass, level: number): Record<string, string> 
     E: "#ffffff",
     d: "#22203a",
     p: "#7cf0ff",
+    n: "#b0485a",
+    r: "#f08a9a",
+    i: "#5b7fe0",
+    h,
     m: golden ? "#e9d27a" : "#b8bfcc",
     M: golden ? "#b0913a" : "#7d8597",
     b,

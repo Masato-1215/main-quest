@@ -574,31 +574,152 @@ select {
 }
 
 /* ---- 地図の木 ---- */
+.route {
+  margin: 14px 0;
+  border-left: 6px solid var(--frame-dim);
+  background: rgba(22, 26, 54, 0.6);
+}
+
+.route-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  border: none;
+  border-bottom: 2px solid var(--frame-dim);
+  box-shadow: none;
+  background: var(--window);
+  padding: 10px 12px;
+}
+
+.route-head:active {
+  transform: none;
+}
+
+.route-name {
+  font-size: 1.05rem;
+}
+
+.route-sum {
+  font-size: 0.7rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.caret {
+  font-size: 0.7rem;
+  color: var(--gold);
+  width: 1em;
+}
+
+.route-body {
+  padding: 8px 8px 10px 4px;
+}
+
 .node {
-  margin: 8px 0;
+  margin: 6px 0;
 }
 
 .node-head {
   display: flex;
-  gap: 6px;
+  gap: 4px;
   align-items: flex-start;
 }
 
-.node-icon {
-  padding-top: 16px;
+.caret-btn {
+  border: none;
+  box-shadow: none;
+  background: none;
+  color: var(--gold);
+  font-size: 0.7rem;
+  min-height: 0;
+  width: 26px;
+  padding: 12px 0;
+  flex-shrink: 0;
+}
+
+.caret-btn:active {
+  transform: none;
+}
+
+.caret-space {
+  width: 26px;
+  flex-shrink: 0;
+  padding-top: 12px;
+  display: flex;
+  justify-content: center;
 }
 
 .node-children {
   margin-left: 12px;
-  padding-left: 12px;
-  border-left: 2px dotted var(--frame-dim);
+  padding-left: 8px;
+  border-left: 2px solid var(--frame-dim);
 }
 
-.node.level-ending > .node-head .goal {
+.folded {
+  margin: 0 0 4px 30px;
+  font-size: 0.75rem;
+  min-height: 28px;
+  padding: 2px 8px;
+  border: none;
+  box-shadow: none;
+  background: none;
+  color: var(--muted);
+}
+
+/* 地図用の小さい目標カード：段階ごとに枠の色を変える */
+.goal.compact {
+  padding: 6px 8px;
+  border-width: 2px;
+  box-shadow: none;
+  gap: 8px;
+}
+
+.goal.compact .goal-title {
+  font-size: 0.88rem;
+}
+
+.goal.compact .check {
+  min-width: 64px;
+  min-height: 36px;
+  padding: 4px 6px;
+  font-size: 0.7rem;
+  box-shadow: 2px 2px 0 #000;
+}
+
+.goal.compact.level-ending {
   border-color: var(--gold);
 }
 
-.node.level-boss > .node-head .goal {
+.goal.compact.level-chapter {
+  border-color: var(--mp);
+}
+
+.goal.compact.level-boss {
+  border-color: var(--hp);
+}
+
+.goal.compact.level-quest {
+  border-color: var(--frame-dim);
+}
+
+.goal.compact .tag {
+  font-size: 0.65rem;
+}
+
+.goal.compact.level-ending .tag {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
+.goal.compact.level-chapter .tag {
+  color: var(--mp);
+  border-color: var(--mp);
+}
+
+.goal.compact.level-boss .tag {
+  color: var(--hp);
   border-color: var(--hp);
 }
 

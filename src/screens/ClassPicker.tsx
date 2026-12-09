@@ -1,14 +1,14 @@
 import { createEntity, touch } from "../domain/entity";
 import type { HeroClass } from "../domain/types";
 import { useCollection, useRepository } from "../storage/RepositoryContext";
-import { HERO_CLASSES, HeroSprite } from "../ui/Hero";
+import { HERO_CLASSES, HeroSprite, useHeroClass } from "../ui/Hero";
 
 // 職業選択。4人の中から1人を選ぶ。いつでも変えられ、レベルや記録はそのまま。
 
 export function ClassPicker() {
   const repo = useRepository();
   const saved = useCollection("profiles")?.find((p) => p.id === "hero");
-  const current: HeroClass = saved?.heroClass ?? "knight";
+  const current: HeroClass = useHeroClass();
 
   function pick(heroClass: HeroClass) {
     repo.profiles.put(saved ? touch(saved, { heroClass }) : { ...createEntity({ heroClass }), id: "hero" });

@@ -166,7 +166,106 @@ def lancer():
     shade_right(g,'m','M',20)
     return g
 
-CLASSES={'knight':knight(),'mage':mage(),'ranger':ranger(),'lancer':lancer()}
+
+def cute_face(g, cy=12.5):
+    ellipse(g,16,cy,6.6,5.6,'s')
+    y=int(cy)-1
+    rect(g,11,y,13,y+3,'e'); rect(g,19,y,21,y+3,'e')
+    put(g,11,y,'E'); put(g,12,y,'E'); put(g,19,y,'E'); put(g,20,y,'E')
+    put(g,13,y+3,'i'); put(g,21,y+3,'i')
+    put(g,10,y+4,'r'); put(g,22,y+4,'r')
+    put(g,16,y+5,'n')
+
+def mage2():
+    g=blank()
+    legs(g,'B','k')
+    for y in range(18,28):
+        w=(y-18)//3
+        rect(g,10-w,y,21+w,y,'b')
+    rect(g,10,23,21,23,'y'); 
+    rect(g,14,18,17,19,'y'); put(g,15,20,'p'); put(g,16,20,'p')  # brooch
+    rect(g,7,20,9,23,'b'); rect(g,22,20,24,23,'B'); rect(g,7,24,8,24,'s'); rect(g,23,24,24,24,'s')
+    # hair (pink-ish uses h) framing face
+    ellipse(g,16,11,8,6,'h')
+    rect(g,8,10,9,20,'h'); rect(g,22,10,23,20,'h')
+    cute_face(g,13)
+    # bangs
+    for x in range(10,23):
+        put(g,x,9,'h'); 
+        if x%3!=1: put(g,x,10,'h')
+    # big witch hat
+    rect(g,5,7,26,8,'b'); rect(g,4,8,27,8,'b')
+    ellipse(g,16,5.5,6,3.5,'b')
+    line(g,[(17,1),(18,1),(16,2),(17,2),(18,2),(19,0),(20,0),(21,1)],'b')
+    rect(g,10,6,21,6,'y'); put(g,21,5,'p'); put(g,22,5,'p')  # band + gem
+    # star wand (left)
+    rect(g,5,14,5,26,'t')
+    line(g,[(5,10),(4,11),(5,11),(6,11),(3,12),(4,12),(5,12),(6,12),(7,12),(4,13),(6,13)],'y')
+    shade_right(g,'b','B',21)
+    return g
+
+def paladin():
+    g=blank()
+    legs(g,'m','k')
+    # white & gold armor
+    rect(g,10,18,21,25,'m'); rect(g,9,20,22,24,'m')
+    rect(g,12,19,19,24,'w'); rect(g,15,19,16,24,'y'); rect(g,13,21,18,21,'y')
+    rect(g,10,25,21,25,'y')
+    ellipse(g,9.5,19.5,2.6,2,'y'); ellipse(g,22.5,19.5,2.6,2,'y')
+    rect(g,22,21,23,24,'M'); rect(g,22,25,23,25,'s')
+    # open helm with face visible
+    ellipse(g,16,11,8,7,'m')
+    cute_face(g,13.5)
+    rect(g,9,8,22,9,'m'); rect(g,9,10,10,18,'m'); rect(g,21,10,22,18,'M')
+    rect(g,11,7,20,7,'y')
+    # wings on helm
+    line(g,[(7,6),(6,5),(5,4),(6,6),(7,7),(5,6),(6,7)],'w')
+    line(g,[(24,6),(25,5),(26,4),(25,6),(24,7),(26,6),(25,7)],'w')
+    # halo
+    rect(g,12,1,19,1,'y'); put(g,11,2,'y'); put(g,20,2,'y'); rect(g,12,3,19,3,'y') if False else None
+    # big shield with cross (left)
+    rect(g,3,17,10,25,'w'); rect(g,4,26,9,26,'w'); rect(g,5,27,8,27,'w')
+    rect(g,6,18,7,25,'y'); rect(g,4,20,9,21,'y')
+    # mace (right)
+    rect(g,24,14,24,25,'t'); ellipse(g,24.5,12.5,2,2,'y')
+    shade_right(g,'m','M',20)
+    return g
+
+def healer():
+    g=blank()
+    legs(g,'w','k')
+    # white robe with soft trim
+    for y in range(18,28):
+        w=(y-18)//3
+        rect(g,10-w,y,21+w,y,'w')
+    for y in range(18,28): put(g,15,y,'b'); put(g,16,y,'b')
+    rect(g,10,22,21,22,'b')
+    rect(g,13,19,18,19,'b')
+    rect(g,7,20,9,23,'w'); rect(g,22,20,24,23,'W'); rect(g,7,24,8,24,'s'); rect(g,23,24,24,24,'s')
+    # hair (soft, side braids)
+    ellipse(g,16,11,8,6.2,'h')
+    rect(g,8,11,9,21,'h'); rect(g,22,11,23,21,'h')
+    put(g,8,22,'b'); put(g,23,22,'b')
+    cute_face(g,13)
+    for x in range(10,23):
+        put(g,x,9,'h')
+        if x not in (15,16): put(g,x,10,'h')
+    # hood / veil
+    ellipse(g,16,8,8.5,5,'w')
+    rect(g,7,8,8,14,'w'); rect(g,24,8,25,14,'W')
+    rect(g,11,10,20,10,'h')
+    for x in range(10,23):
+        if x%3==0: put(g,x,11,'h')
+    # cross emblem on hood
+    rect(g,15,4,16,8,'b'); rect(g,14,5,17,6,'b')
+    # heart staff (right)
+    rect(g,26,12,26,28,'t')
+    line(g,[(24,8),(25,8),(27,8),(28,8),(23,9),(24,9),(25,9),(26,9),(27,9),(28,9),(29,9),(24,10),(25,10),(26,10),(27,10),(28,10),(25,11),(26,11),(27,11)],'r')
+    put(g,24,9,'E')
+    shade_right(g,'w','W',21)
+    return g
+
+CLASSES={'knight':knight(),'mage':mage2(),'paladin':paladin(),'healer':healer()}
 def cape():
     g=blank()
     for y in range(18,29):
@@ -175,9 +274,11 @@ def cape():
     return g
 CAPE=cape()
 
-PAL={'o':'#101020','s':'#f2c49b','S':'#d79f78','e':'#1a1a2e','E':'#ffffff','d':'#22203a','p':'#7cf0ff',
+PAL={'o':'#101020','n':'#b0485a','i':'#5b7fe0','r':'#f08a9a','m2':'','s':'#f2c49b','S':'#d79f78','e':'#1a1a2e','E':'#ffffff','d':'#22203a','p':'#7cf0ff',
  'm':'#b8bfcc','M':'#7d8597','b':'#3b5bdb','B':'#28409e','y':'#ffd54a','g':'#ffd54a','t':'#7a4b2a',
  'l':'#2b2f55','k':'#4a2f1e','w':'#e6eaf2','W':'#9aa3b8','c':'#d8344f','C':'#8f1f33','v':'#8a5a35','V':'#6a4226'}
+CLASS_PAL={'knight':{'b':'#3b5bdb','B':'#28409e','h':'#6b3f2a'},'mage':{'b':'#7b3fc4','B':'#552a8c','h':'#f08ab4'},
+ 'paladin':{'b':'#e6eaf2','B':'#b8bfcc','h':'#e8c15a'},'healer':{'b':'#5cc8c0','B':'#3a9a93','h':'#c98a52'}}
 def compose(name,level=1):
     g=blank()
     layers=([CAPE] if level>=5 else [])+[CLASSES[name]]
@@ -192,6 +293,7 @@ if __name__=='__main__':
     for r,lv in enumerate([1,5]):
         for i,name in enumerate(CLASSES):
             g=compose(name,lv)
+            PAL.update(CLASS_PAL[name])
             im=Image.new('RGB',(N,N),'#0a0c1a')
             for y in range(N):
                 for x in range(N):
