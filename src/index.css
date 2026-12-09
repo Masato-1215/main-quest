@@ -616,3 +616,52 @@ select {
 .add-form {
   margin: 6px 0;
 }
+
+/* ---- 主人公 ---- */
+.hero-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hero-sprite {
+  flex-shrink: 0;
+  background: #0a0c1a;
+  border: 2px solid var(--frame-dim);
+  padding: 4px;
+  /* 待機中に小さく上下する（ゲームの待機モーション） */
+  animation: idle 1.2s steps(2) infinite;
+}
+
+.hero-sprite.aura {
+  filter: drop-shadow(0 0 4px var(--gold));
+}
+
+@keyframes idle {
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+.hero-title {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.speech {
+  position: relative;
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border: 2px solid var(--frame);
+  background: #0a0c1a;
+  font-size: 0.9rem;
+}
+
+.hero-row .speech {
+  margin: 0;
+  flex: 1;
+}
+
+.window > button.primary {
+  margin-top: 12px;
+}

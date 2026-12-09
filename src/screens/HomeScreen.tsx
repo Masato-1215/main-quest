@@ -7,6 +7,7 @@ import { sortAxes } from "../domain/sort";
 import type { Axis, MonthPlan, WorkLog } from "../domain/types";
 import { useCollection, useRepository } from "../storage/RepositoryContext";
 import { Gauge } from "../ui/Gauge";
+import { HeroSprite, heroTitle } from "../ui/Hero";
 import { PixelIcon } from "../ui/PixelIcon";
 import { W } from "../ui/words";
 import { AxesEditor } from "./AxesEditor";
@@ -66,14 +67,11 @@ export function HomeScreen({ onOpen }: { onOpen: (tab: TabKey) => void }) {
           <PixelIcon name="flag" color="var(--gold)" size={24} /> 冒険の準備
         </h2>
         <div className="window">
-          <p className="pixel">ようこそ。きみの人生を1本のRPGにしよう。</p>
-          <p className="hint">
-            まず、並行して進めたい分野を「{W.axis}」として作ってください。名前は短くてOK（例：作家・個人開発・本業）。
-          </p>
+          <div className="hero-row">
+            <HeroSprite level={1} />
+            <p className="speech pixel">人生を1本のRPGにしよう。まず{W.axis}を作ってくれ！</p>
+          </div>
           <AxesEditor />
-          <p className="hint">
-            {W.axis}ができたら、{W.roadmap}で目標を1行ずつ置いていけます。{W.habit}や{W.training}は{W.menu}から足せます。
-          </p>
           <button className="primary" disabled={axes.length === 0} onClick={() => setOnboarding(false)}>
             冒険に出る ▶
           </button>
@@ -85,18 +83,29 @@ export function HomeScreen({ onOpen }: { onOpen: (tab: TabKey) => void }) {
   const quests = goals.filter((g) => g.level === "quest" && g.period === month && g.status !== "dropped");
   const hero = levelOf(heroExp({ workLogs: logs, goals, habitChecks, trainingLogs }));
   const stats = statsOf({ trainings, trainingLogs });
+  const line = heroLine({
+    sessionsToday: logs.filter((l) => l.date === today()).length,
+    questsLeft: quests.filter((q) => q.status === "open").length,
+    hasQuests: quests.length > 0,
+  });
 
   return (
     <section>
       {toast && <div className="toast pixel">{toast}</div>}
 
       <div className="window hero">
-        <div className="hero-head">
-          <PixelIcon name="heart" color="var(--hp)" size={28} />
-          <span className="pixel hero-lv">Lv {hero.level}</span>
-          <span className="hint">次まで {hero.next - hero.current} EXP</span>
+        <div className="hero-row">
+          <HeroSprite level={hero.level} />
+          <div className="grow">
+            <div className="pixel hero-title">{heroTitle(hero.level)}</div>
+            <div className="hero-head">
+              <span className="pixel hero-lv">Lv {hero.level}</span>
+              <span className="hint">あと {hero.next - hero.current} EXP</span>
+            </div>
+            <Gauge value={hero.current} max={hero.next} color="var(--exp)" label="EXP" />
+          </div>
         </div>
-        <Gauge value={hero.current} max={hero.next} color="var(--exp)" label="EXP" />
+        <p className="speech pixel">{line}</p>
         {stats.length > 0 && (
           <div className="stats">
             {stats.map((s) => (
@@ -122,7 +131,6 @@ export function HomeScreen({ onOpen }: { onOpen: (tab: TabKey) => void }) {
       </h2>
       {date !== today() && (
         <p className="hint">
-          {formatDay(date)}の記録をしています。
           <button className="link" onClick={() => setDate(today())}>
             今日に戻る
           </button>
@@ -180,6 +188,14 @@ export function HomeScreen({ onOpen }: { onOpen: (tab: TabKey) => void }) {
       )}
     </section>
   );
+}
+
+/** 主人公のひとこと。短く、責めない。 */
+function heroLine({ sessionsToday, questsLeft, hasQuests }: { sessionsToday: number; questsLeft: number; hasQuests: boolean }): string {
+  if (!hasQuests) return "今月のクエストを決めよう！";
+  if (questsLeft === 0) return "今月のクエスト、全部クリアだ！";
+  if (sessionsToday === 0) return "今日も出撃しよう！";
+  return `いい調子！ 残りクエスト ${questsLeft}`;
 }
 
 /** 目標回数のうち、まだ届いていない分の合計。目標を超えたジョブの分は、他のジョブの不足に回さない。 */

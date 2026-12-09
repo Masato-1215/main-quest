@@ -44,7 +44,7 @@ export function HabitsToday({ date }: { date: string }) {
                   {habit.minutesPerDay && <span className="target"> {habit.minutesPerDay}分</span>}
                 </div>
                 <div className="hint">
-                  今月 {days} / {dayOfMonth}日 達成
+                  今月 {days} / {dayOfMonth}
                 </div>
               </div>
               <button className={done ? "check on" : "check"} onClick={() => toggle(habit)} aria-pressed={done}>

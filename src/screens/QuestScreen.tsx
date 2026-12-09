@@ -39,7 +39,7 @@ export function QuestScreen() {
       <p className="summary">
         {formatMonth(month)} {W.clear} {cleared} / {counted.length}
       </p>
-      {axes.length === 0 && <p className="hint">まず{W.menu}で{W.axis}を作ってください。</p>}
+      {axes.length === 0 && <p className="hint">{W.menu}で{W.axis}を作ろう</p>}
       {axes.map((axis) => (
         <AxisQuests key={axis.id} axis={axis} month={month} goals={goals} />
       ))}
@@ -78,7 +78,7 @@ function AxisQuests({ axis, month, goals }: { axis: Axis; month: string; goals: 
             {hp !== undefined ? (
               <Gauge value={hp} max={1} color="var(--hp)" label="HP" />
             ) : (
-              <p className="hint">クエストをつなぐと HP が見えます。</p>
+              <p className="hint">HP ???</p>
             )}
             {boss.doneWhen && (
               <div className="hint">
@@ -107,7 +107,7 @@ function AxisQuests({ axis, month, goals }: { axis: Axis; month: string; goals: 
           </select>
         </label>
       )}
-      <QuickAdd placeholder={`${W.level.quest}を追加（${W.example.quest}）`} onAdd={add} />
+      <QuickAdd placeholder={`＋${W.level.quest}（${W.example.quest}）`} onAdd={add} />
     </div>
   );
 }

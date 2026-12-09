@@ -44,21 +44,18 @@ export function SettingsScreen() {
       <h3>
         <PixelIcon name="sword" /> {W.axis}
       </h3>
-      <p className="hint">並行して進める分野です（例：作家・個人開発・本業）。{W.home}で、{W.axis}ごとに{W.session}した日を記録します。</p>
       <AxesEditor />
       <h3>
         <PixelIcon name="star" /> {W.habit}
       </h3>
-      <p className="hint">{W.axis}とは別に、毎日こなす任務です（例：英語 30分）。</p>
       <HabitsEditor />
       <h3>
         <PixelIcon name="dumbbell" /> {W.training}
       </h3>
-      <p className="hint">目標には直接つながらないけれど、自分を強くするもの。積むと{W.stat}が上がります。</p>
       <TrainingsEditor />
       <h3>{W.save}</h3>
       <p className="hint">
-        データはこの端末の中だけに保存されています。機種変更に備えて、ときどき書き出してください。
+        データはこの端末の中だけ。ときどき書き出そう。
       </p>
       <div className="row">
         <button onClick={handleExport}>書き出す</button>

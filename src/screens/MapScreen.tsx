@@ -26,10 +26,7 @@ export function MapScreen() {
       <h2>
         <PixelIcon name="map" color="var(--gold)" size={24} /> {W.roadmap}
       </h2>
-      <p className="hint">
-        大きな目標から小さな目標へ。{W.level.ending} → {W.level.chapter} → {W.level.boss} → {W.level.quest} の順につながります。どれも1行で書けます。
-      </p>
-      {axes.length === 0 && <p className="hint">まず{W.menu}で{W.axis}を作ってください。</p>}
+      {axes.length === 0 && <p className="hint">{W.menu}で{W.axis}を作ろう</p>}
       {axes.map((axis) => (
         <AxisTree key={axis.id} axis={axis} goals={goals.filter((g) => g.axisId === axis.id)} />
       ))}

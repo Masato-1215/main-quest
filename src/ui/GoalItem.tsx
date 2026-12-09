@@ -75,11 +75,11 @@ function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void }) {
         <input value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} autoFocus />
       </label>
       <label>
-        <span className="hint">{W.doneWhen}（なくてもOK）</span>
+        <span className="hint">{W.doneWhen}（任意）</span>
         <input value={doneWhen} maxLength={60} placeholder="例：原稿用紙30枚" onChange={(e) => setDoneWhen(e.target.value)} />
       </label>
       <label>
-        <span className="hint">いつ（{periodHint(goal.level)}）</span>
+        <span className="hint">時期（{periodHint(goal.level)}）</span>
         <input value={period} onChange={(e) => setPeriod(e.target.value)} />
       </label>
       <div className="row">
