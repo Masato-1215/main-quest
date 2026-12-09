@@ -25,11 +25,18 @@ export const W = {
     boss: "ボス",
     quest: "クエスト",
   } satisfies Record<GoalLevel, string>,
+  /** 各段階が何を表すか。地図の入力欄と「あそびかた」で使う。 */
+  levelMeaning: {
+    ending: "最終ゴール。何年も先にたどり着きたい姿",
+    chapter: "1年の目印。エンディングに近づくための今年の到達点",
+    boss: "3か月（四半期）で倒す目標。下のクエストをCLEARするとHPが減る",
+    quest: "今月やること。1か月で終わる大きさにする",
+  } satisfies Record<GoalLevel, string>,
   /** 各段階の入力欄の例。長文ではなく1行で書けることを伝える。 */
   example: {
-    ending: "例：出版社から小説を出す",
-    chapter: "例：新人賞に1作出す",
-    boss: "例：長編のプロットを完成",
+    ending: "例：出版社から小説を出している",
+    chapter: "例：新人賞に長編を1作出す",
+    boss: "例：長編のプロットを完成させる",
     quest: "例：第1章を書き上げる",
   } satisfies Record<GoalLevel, string>,
 } as const;

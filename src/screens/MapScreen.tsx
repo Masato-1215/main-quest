@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { currentPeriod } from "../domain/dates";
+import { currentPeriod, formatPeriod } from "../domain/dates";
 import { createEntity } from "../domain/entity";
 import { bossHp } from "../domain/progress";
 import { sortAxes } from "../domain/sort";
@@ -27,6 +27,7 @@ export function MapScreen() {
       <h2>
         <PixelIcon name="map" color="var(--gold)" size={24} /> {W.roadmap}
       </h2>
+      <MapLegend />
       {axes.length === 0 && <p className="hint">{W.menu}で{W.axis}を作ろう</p>}
       {axes.map((axis) => (
         <AxisTree key={axis.id} axis={axis} goals={goals.filter((g) => g.axisId === axis.id)} />
@@ -34,6 +35,26 @@ export function MapScreen() {
     </section>
   );
 }
+
+/** 時間の向きの凡例。上ほど未来（エンディング）、下ほど今（クエスト）。 */
+function MapLegend() {
+  return (
+    <div className="map-legend" aria-label="地図の見かた">
+      <span className="legend-arrow pixel">▲未来</span>
+      {LEVELS.map((level, i) => (
+        <span key={level} className="legend-item">
+          {i > 0 && <span className="legend-sep">›</span>}
+          <PixelIcon name={ICON[level]} color={COLOR[level]} size={12} />
+          {W.level[level]}
+          <span className="legend-span">{SPAN[level]}</span>
+        </span>
+      ))}
+      <span className="legend-arrow pixel">今▼</span>
+    </div>
+  );
+}
+
+const SPAN: Record<GoalLevel, string> = { ending: "数年後", chapter: "年", boss: "3か月", quest: "月" };
 
 function AxisTree({ axis, goals }: { axis: Axis; goals: Goal[] }) {
   const [open, toggle] = useOpen(`axis:${axis.id}`, true);
@@ -59,7 +80,7 @@ function AxisTree({ axis, goals }: { axis: Axis; goals: Goal[] }) {
           {roots.map((g) => (
             <Node key={g.id} goal={g} all={goals} />
           ))}
-          <AddChild axisId={axis.id} level="ending" label={`＋${W.level.ending}`} />
+          <AddChild axisId={axis.id} level="ending" label={`＋${W.level.ending}（最終ゴール）`} />
         </div>
       )}
     </div>
@@ -103,7 +124,7 @@ function Node({ goal, all }: { goal: Goal; all: Goal[] }) {
             <Node key={c.id} goal={c} all={all} />
           ))}
           {goal.status !== "dropped" && (
-            <AddChild axisId={goal.axisId} level={childLevel} parentId={goal.id} label={`＋${W.level[childLevel]}`} />
+            <AddChild axisId={goal.axisId} level={childLevel} parentId={goal.id} label={`＋${W.level[childLevel]}（${ADD_SPAN[childLevel]}）`} />
           )}
         </div>
       )}
@@ -111,10 +132,13 @@ function Node({ goal, all }: { goal: Goal; all: Goal[] }) {
   );
 }
 
+const ADD_SPAN: Record<GoalLevel, string> = { ending: "最終ゴール", chapter: "1年の目印", boss: "3か月の目標", quest: "今月やること" };
+
 /** 「＋」を押すと1行の入力欄が開く。期間は今の年・四半期・月が自動で入る（あとで直せる）。 */
 function AddChild({ axisId, level, parentId, label }: { axisId: string; level: GoalLevel; parentId?: string; label: string }) {
   const repo = useRepository();
   const [open, setOpen] = useState(false);
+  const period = level === "ending" ? String(Number(currentPeriod("chapter")) + 10) : currentPeriod(level);
   if (!open) {
     return (
       <button className="add-child" onClick={() => setOpen(true)}>
@@ -124,6 +148,12 @@ function AddChild({ axisId, level, parentId, label }: { axisId: string; level: G
   }
   return (
     <div className="add-form">
+      <p className="add-form-head">
+        <span className="pixel" style={{ color: COLOR[level] }}>
+          <PixelIcon name={ICON[level]} color={COLOR[level]} size={12} /> {W.level[level]}
+        </span>
+        ：{W.levelMeaning[level]}
+      </p>
       <QuickAdd
         autoFocus
         placeholder={W.example[level]}
@@ -134,16 +164,19 @@ function AddChild({ axisId, level, parentId, label }: { axisId: string; level: G
               level,
               parentId,
               title,
-              period: level === "ending" ? String(Number(currentPeriod("chapter")) + 10) : currentPeriod(level),
+              period,
               status: "open" as const,
             }),
           );
           setOpen(false);
         }}
       />
-      <button className="link" onClick={() => setOpen(false)}>
-        やめる
-      </button>
+      <p className="hint">
+        時期は「{formatPeriod(period)}」で入ります（あとでタップして直せる）
+        <button className="link" onClick={() => setOpen(false)}>
+          やめる
+        </button>
+      </p>
     </div>
   );
 }

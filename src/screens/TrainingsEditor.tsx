@@ -3,6 +3,7 @@ import { createEntity, touch } from "../domain/entity";
 import { sortTrainings } from "../domain/sort";
 import type { Training } from "../domain/types";
 import { useCollection, useRepository } from "../storage/RepositoryContext";
+import { useFeedback } from "../ui/Feedback";
 
 // 修練の管理。名前と、上がる能力を1行ずつ。能力の名前も自由に決められる。
 
@@ -10,6 +11,7 @@ const STAT_SUGGESTIONS = ["知力", "体力", "発想力", "感性"];
 
 export function TrainingsEditor() {
   const repo = useRepository();
+  const { confirm } = useFeedback();
   const trainings = sortTrainings(useCollection("trainings"));
   const [name, setName] = useState("");
   const [stat, setStat] = useState("");
@@ -28,7 +30,7 @@ export function TrainingsEditor() {
   async function remove(t: Training) {
     const logs = (await repo.trainingLogs.list()).filter((l) => l.trainingId === t.id);
     const warning = logs.length > 0 ? `\n記録 ${logs.length} 件も消えます。` : "";
-    if (!confirm(`「${t.name}」を消しますか？${warning}`)) return;
+    if (!(await confirm(`「${t.name}」を消しますか？${warning}`, { okLabel: "消す", danger: true }))) return;
     await repo.trainingLogs.removeMany(logs.map((l) => l.id));
     await repo.trainings.remove(t.id);
   }

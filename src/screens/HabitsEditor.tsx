@@ -3,11 +3,13 @@ import { createEntity, touch } from "../domain/entity";
 import type { Habit } from "../domain/types";
 import { sortHabits } from "../domain/sort";
 import { useCollection, useRepository } from "../storage/RepositoryContext";
+import { useFeedback } from "../ui/Feedback";
 
 // 毎日の習慣の管理（例：英語 30分）。軸とは別に、毎日チェックするもの。
 
 export function HabitsEditor() {
   const repo = useRepository();
+  const { confirm } = useFeedback();
   const habits = sortHabits(useCollection("habits"));
   const [name, setName] = useState("");
   const [minutes, setMinutes] = useState("");
@@ -32,7 +34,7 @@ export function HabitsEditor() {
   async function remove(habit: Habit) {
     const checks = (await repo.habitChecks.list()).filter((c) => c.habitId === habit.id);
     const warning = checks.length > 0 ? `\n達成の記録 ${checks.length} 件も消えます。` : "";
-    if (!confirm(`「${habit.name}」を削除しますか？${warning}`)) return;
+    if (!(await confirm(`「${habit.name}」を削除しますか？${warning}`, { okLabel: "削除する", danger: true }))) return;
     await repo.habitChecks.removeMany(checks.map((c) => c.id));
     await repo.habits.remove(habit.id);
   }

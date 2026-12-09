@@ -1,5 +1,8 @@
 import { useRef, useState } from "react";
 import { exportBackup, importBackup } from "../storage/backup";
+import { lastExportAt, lastMirrorAt, markExported } from "../storage/mirror";
+import { useFeedback } from "../ui/Feedback";
+import { Guide } from "./Guide";
 import { useRepository } from "../storage/RepositoryContext";
 import { AxesEditor } from "./AxesEditor";
 import { HabitsEditor } from "./HabitsEditor";
@@ -14,6 +17,9 @@ export function SettingsScreen() {
   const repo = useRepository();
   const fileInput = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<string>();
+  const { confirm } = useFeedback();
+  const [guide, setGuide] = useState(false);
+  const [exportedAt, setExportedAt] = useState(lastExportAt);
 
   async function handleExport() {
     const backup = await exportBackup(repo);
@@ -24,11 +30,17 @@ export function SettingsScreen() {
     a.download = `main-quest-backup-${backup.exportedAt.slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    markExported(backup.exportedAt);
+    setExportedAt(backup.exportedAt);
     setMessage("セーブデータを書き出しました。");
   }
 
   async function handleImport(file: File) {
-    if (!confirm("今のデータをすべて消して、このファイルの内容に置き換えます。よろしいですか？")) return;
+    const ok = await confirm(
+      `「${file.name}」を読み込みます。\n今のデータはすべて消えて、このファイルの内容に置き換わります。\n心配なら、先に「書き出す」で今のデータを保存してください。`,
+      { okLabel: "読み込む", danger: true },
+    );
+    if (!ok) return;
     try {
       await importBackup(repo, await file.text());
       setMessage("読み込みました。");
@@ -37,11 +49,32 @@ export function SettingsScreen() {
     }
   }
 
+  if (guide) {
+    return (
+      <section>
+        <h2>
+          <PixelIcon name="book" color="var(--gold)" size={24} /> あそびかた
+        </h2>
+        <button className="link" onClick={() => setGuide(false)}>
+          ◀ {W.menu}に戻る
+        </button>
+        <Guide />
+        <button onClick={() => setGuide(false)}>◀ {W.menu}に戻る</button>
+      </section>
+    );
+  }
+
   return (
     <section>
       <h2>
         <PixelIcon name="gear" color="var(--gold)" size={24} /> {W.menu}
       </h2>
+      <button className="menu-link" onClick={() => setGuide(true)}>
+        <span>
+          <PixelIcon name="book" color="var(--gold)" /> あそびかた（ことばの意味）
+        </span>
+        ▶
+      </button>
       <h3>
         <PixelIcon name="heart" /> 職業
       </h3>
@@ -60,7 +93,14 @@ export function SettingsScreen() {
       <TrainingsEditor />
       <h3>{W.save}</h3>
       <p className="hint">
-        データはこの端末の中だけ。ときどき書き出そう。
+        データはこの端末の中だけ（本体と控えの2か所に自動で保存）。機種変更や念のために、ときどき書き出そう。
+      </p>
+      <p className="save-meta">
+        最終バックアップ：{exportedAt ? formatDateTime(exportedAt) : "まだ書き出していません"}
+        <br />
+        自動の控え：{formatDateTime(lastMirrorAt()) || "—"}
+        <br />
+        ファイル形式：JSON（.json）。書き出し・読み込みとも同じ形式
       </p>
       <div className="row">
         <button onClick={handleExport}>書き出す</button>
@@ -80,4 +120,12 @@ export function SettingsScreen() {
       {message && <p className="message">{message}</p>}
     </section>
   );
+}
+
+function formatDateTime(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }

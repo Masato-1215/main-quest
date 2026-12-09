@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { TabKey } from "../App";
 import { daysLeftInMonth, formatDay, formatMonth, monthOf, today } from "../domain/dates";
 import { createEntity, touch } from "../domain/entity";
@@ -6,12 +6,14 @@ import { axisExp, EXP, heroExp, levelOf, statsOf } from "../domain/progress";
 import { sortAxes } from "../domain/sort";
 import type { Axis, MonthPlan, WorkLog } from "../domain/types";
 import { useCollection, useRepository } from "../storage/RepositoryContext";
+import { useFeedback } from "../ui/Feedback";
 import { Gauge } from "../ui/Gauge";
 import { HeroSprite, heroTitle, useHeroClass } from "../ui/Hero";
 import { ClassPicker } from "./ClassPicker";
 import { PixelIcon } from "../ui/PixelIcon";
 import { W } from "../ui/words";
 import { AxesEditor } from "./AxesEditor";
+import { Guide } from "./Guide";
 import { HabitsToday } from "./HabitsToday";
 import { TrainingToday } from "./TrainingToday";
 
@@ -35,7 +37,8 @@ export function HomeScreen({ onOpen }: { onOpen: (tab: TabKey) => void }) {
   const trainingLogs = useCollection("trainingLogs") ?? [];
   const [date, setDate] = useState(today());
   const [editingTargets, setEditingTargets] = useState(false);
-  const [toast, setToast] = useState<string>();
+  const [showGuide, setShowGuide] = useState(false);
+  const { toast, confirm } = useFeedback();
   const heroClass = useHeroClass();
 
   const month = monthOf(date);
@@ -45,19 +48,30 @@ export function HomeScreen({ onOpen }: { onOpen: (tab: TabKey) => void }) {
   async function toggle(axis: Axis) {
     const existing = logs.filter((l) => l.axisId === axis.id && l.date === date);
     if (existing.length > 0) {
+      // 出撃済をタップしたら、確認してから取り消す。
+      const day = date === today() ? "今日" : formatDay(date);
+      const ok = await confirm(`${day}の「${axis.name}」の${W.session}を取り消しますか？\n（+${EXP.session} EXP も戻ります）`, {
+        okLabel: "取り消す",
+        danger: true,
+      });
+      if (!ok) return;
       await repo.workLogs.removeMany(existing.map((l) => l.id));
+      toast({ text: `${axis.name}の${W.session}を取り消しました` }, 2500);
       return;
     }
     const before = levelOf(axisExp({ workLogs: logs, goals }, axis.id)).level;
     const log = createEntity({ axisId: axis.id, date });
     await repo.workLogs.put(log);
     const after = levelOf(axisExp({ workLogs: [...logs, log], goals }, axis.id)).level;
-    flash(after > before ? `${axis.name} が Lv${after} に上がった！` : `${axis.name}：${W.session}！ +${EXP.session} EXP`);
-  }
-
-  function flash(text: string) {
-    setToast(text);
-    window.setTimeout(() => setToast(undefined), 1800);
+    // 押し間違えてもすぐ戻せるよう、数秒間「取り消し」を出す。
+    toast(
+      {
+        text: after > before ? `${axis.name} が Lv${after} に上がった！` : `${axis.name}：${W.session}！ +${EXP.session} EXP`,
+        actionLabel: "取り消し",
+        onAction: () => void repo.workLogs.remove(log.id),
+      },
+      5000,
+    );
   }
 
   if (rawAxes === undefined) return null;
@@ -74,12 +88,24 @@ export function HomeScreen({ onOpen }: { onOpen: (tab: TabKey) => void }) {
             <p className="speech pixel">人生を1本のRPGにしよう。まず職業を選んでくれ！</p>
           </div>
           <ClassPicker />
+          <p className="class-note">職業は見た目と称号が変わるだけで、効果は同じ。あとから{W.menu}で変えられる。</p>
           <p className="pixel onboard-step">進む{W.axis}を作ろう（例：作家・個人開発・本業）</p>
           <AxesEditor />
+          {axes.length === 0 && (
+            <p className="disabled-reason" role="note">
+              ▲ {W.axis}を1つ以上追加すると出発できます
+            </p>
+          )}
           <button className="primary" disabled={axes.length === 0} onClick={() => setOnboarding(false)}>
             冒険に出る ▶
           </button>
+          <p className="hint">
+            <button className="link" onClick={() => setShowGuide(!showGuide)}>
+              {showGuide ? "▼" : "▶"} あそびかた（ことばの意味）
+            </button>
+          </p>
         </div>
+        {showGuide && <Guide />}
       </section>
     );
   }
@@ -95,8 +121,6 @@ export function HomeScreen({ onOpen }: { onOpen: (tab: TabKey) => void }) {
 
   return (
     <section>
-      {toast && <div className="toast pixel">{toast}</div>}
-
       <div className="window hero">
         <div className="hero-row">
           <HeroSprite level={hero.level} />
@@ -171,6 +195,9 @@ export function HomeScreen({ onOpen }: { onOpen: (tab: TabKey) => void }) {
       </ul>
 
       <p className="hint">
+        押し間違えたら「{W.sessionDone}」をタップで取り消せます
+      </p>
+      <p className="hint">
         {formatMonth(month)}・残り{daysLeftInMonth(date)}日{plan && `・目標まであと${remaining(plan, axes, monthLogs)}回`}
       </p>
 
@@ -184,7 +211,7 @@ export function HomeScreen({ onOpen }: { onOpen: (tab: TabKey) => void }) {
 
       <h3>{W.session}の目標回数</h3>
       {editingTargets ? (
-        <TargetsEditor month={month} axes={axes} plan={plan} onDone={() => setEditingTargets(false)} />
+        <TargetsEditor month={month} axes={axes} plan={plan} plans={plans} onDone={() => setEditingTargets(false)} />
       ) : (
         <button onClick={() => setEditingTargets(true)}>
           {formatMonth(month)}の回数を{plan ? "変える" : "決める"}
@@ -211,11 +238,35 @@ function remaining(plan: MonthPlan, axes: Axis[], monthLogs: WorkLog[]): number 
   }, 0);
 }
 
-function TargetsEditor({ month, axes, plan, onDone }: { month: string; axes: Axis[]; plan: MonthPlan | undefined; onDone: () => void }) {
+function TargetsEditor({
+  month,
+  axes,
+  plan,
+  plans,
+  onDone,
+}: {
+  month: string;
+  axes: Axis[];
+  plan: MonthPlan | undefined;
+  plans: MonthPlan[];
+  onDone: () => void;
+}) {
   const repo = useRepository();
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(axes.map((a) => [a.id, String(plan?.targets.find((t) => t.axisId === a.id)?.sessions ?? "")])),
+  // 今月の目標があればそれを、なければいちばん近い過去の月の目標を、最初から入れておく。
+  const previous = useMemo(
+    () => (plan ? undefined : [...plans].filter((p) => p.month < month).sort((a, b) => b.month.localeCompare(a.month))[0]),
+    [plan, plans, month],
   );
+  const source = plan ?? previous;
+  const fromSource = () =>
+    Object.fromEntries(axes.map((a) => [a.id, String(source?.targets.find((t) => t.axisId === a.id)?.sessions ?? "")]));
+  const [values, setValues] = useState<Record<string, string>>(fromSource);
+  const [dirty, setDirty] = useState(false);
+  // 開いたあとで保存済みの目標が読み込まれても、まだ触っていなければ入力欄に反映する。
+  const sourceKey = JSON.stringify([source?.id, source?.targets, axes.map((a) => a.id)]);
+  useEffect(() => {
+    if (!dirty) setValues(fromSource());
+  }, [sourceKey, dirty]);
 
   async function save() {
     const targets = axes
@@ -240,12 +291,16 @@ function TargetsEditor({ month, axes, plan, onDone }: { month: string; axes: Axi
             inputMode="numeric"
             min={0}
             className="num"
-            value={values[a.id]}
-            onChange={(e) => setValues({ ...values, [a.id]: e.target.value })}
+            value={values[a.id] ?? ""}
+            onChange={(e) => {
+              setDirty(true);
+              setValues({ ...values, [a.id]: e.target.value });
+            }}
           />
           回
         </label>
       ))}
+      {!plan && previous && <p className="hint">{formatMonth(previous.month)}の回数を入れています。変えずに決定してもOK。</p>}
       <p className="hint">合計 {total}回</p>
       <div className="row">
         <button className="primary" onClick={save}>

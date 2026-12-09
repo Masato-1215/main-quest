@@ -4,11 +4,13 @@ import { createEntity, touch } from "../domain/entity";
 import type { Axis } from "../domain/types";
 import { sortAxes } from "../domain/sort";
 import { useCollection, useRepository } from "../storage/RepositoryContext";
+import { useFeedback } from "../ui/Feedback";
 
 // 軸の管理。軸の名前・色・数・並び順は、すべてユーザーが決める。
 
 export function AxesEditor() {
   const repo = useRepository();
+  const { confirm } = useFeedback();
   const axes = sortAxes(useCollection("axes"));
   const [name, setName] = useState("");
 
@@ -37,7 +39,7 @@ export function AxesEditor() {
   async function remove(axis: Axis) {
     const logs = (await repo.workLogs.list()).filter((l) => l.axisId === axis.id);
     const warning = logs.length > 0 ? `\nこのルートの出撃記録 ${logs.length} 件も消えます。` : "";
-    if (!confirm(`「${axis.name}」を削除しますか？${warning}`)) return;
+    if (!(await confirm(`ルート「${axis.name}」を削除しますか？${warning}\n地図の目標は残ります。`, { okLabel: "削除する", danger: true }))) return;
     await repo.workLogs.removeMany(logs.map((l) => l.id));
     await repo.axes.remove(axis.id);
   }

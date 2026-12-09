@@ -471,7 +471,25 @@ textarea.paste {
   padding: 10px 16px;
   box-shadow: 4px 4px 0 #000;
   animation: pop 0.25s steps(3);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+}
+
+.toast > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.toast-action {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 4px 12px;
+  font-size: 0.85rem;
+  color: var(--text);
 }
 
 @keyframes pop {
@@ -862,4 +880,140 @@ button.on {
 .onboard-step {
   margin: 16px 0 8px;
   font-size: 0.9rem;
+}
+
+/* ---- 確認ダイアログ ---- */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(5, 6, 15, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.dialog {
+  width: 100%;
+  max-width: 420px;
+  animation: pop-in 0.2s steps(3);
+}
+
+@keyframes pop-in {
+  from {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+}
+
+.dialog-message {
+  white-space: pre-line;
+  line-height: 1.6;
+  margin: 0 0 16px;
+}
+
+.dialog-buttons {
+  justify-content: flex-end;
+}
+
+button.danger-solid {
+  background: var(--hp);
+  border-color: var(--hp);
+  color: #1a0008;
+}
+
+/* ---- 地図の凡例 ---- */
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 0.72rem;
+  color: var(--muted);
+  border: 2px dashed var(--frame-dim);
+  padding: 6px 8px;
+  margin: 0 0 12px;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.legend-span {
+  opacity: 0.8;
+}
+
+.legend-span::before {
+  content: "(";
+}
+
+.legend-span::after {
+  content: ")";
+}
+
+.legend-sep {
+  margin-right: 3px;
+}
+
+.legend-arrow {
+  color: var(--gold);
+}
+
+.add-form-head {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: 4px 0 6px;
+}
+
+/* ---- 初回・拠点の補足 ---- */
+.class-note,
+.disabled-reason {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: 6px 0 0;
+}
+
+.disabled-reason {
+  color: var(--gold);
+  margin: 0 0 8px;
+}
+
+/* ---- あそびかた ---- */
+.guide dl {
+  margin: 0;
+}
+
+.guide dt {
+  font-family: var(--pixel);
+  color: var(--gold);
+  margin-top: 12px;
+}
+
+.guide dd {
+  margin: 2px 0 0;
+  line-height: 1.6;
+}
+
+.guide ol {
+  margin: 4px 0 0;
+  padding-left: 1.4em;
+  line-height: 1.7;
+}
+
+.menu-link {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.save-meta {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: 4px 0 8px;
+  line-height: 1.6;
 }

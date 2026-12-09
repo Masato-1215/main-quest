@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { HomeScreen } from "./screens/HomeScreen";
 import { MapScreen } from "./screens/MapScreen";
 import { QuestScreen } from "./screens/QuestScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
+import { FeedbackProvider, useFeedback } from "./ui/Feedback";
 import { PixelIcon, type IconName } from "./ui/PixelIcon";
 import { W } from "./ui/words";
 
@@ -18,8 +19,21 @@ const TABS = [
 
 export type TabKey = (typeof TABS)[number]["key"];
 
-export default function App() {
+export default function App({ restored = false }: { restored?: boolean }) {
+  return (
+    <FeedbackProvider>
+      <Shell restored={restored} />
+    </FeedbackProvider>
+  );
+}
+
+function Shell({ restored }: { restored: boolean }) {
   const [tab, setTab] = useState<TabKey>("home");
+  const { toast } = useFeedback();
+
+  useEffect(() => {
+    if (restored) toast({ text: "保存の控えからデータを復元しました" }, 6000);
+  }, [restored, toast]);
 
   function open(next: TabKey) {
     setTab(next);

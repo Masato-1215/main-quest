@@ -3,6 +3,7 @@ import { formatPeriod } from "../domain/dates";
 import { touch } from "../domain/entity";
 import type { Goal, GoalStatus } from "../domain/types";
 import { useRepository } from "../storage/RepositoryContext";
+import { useFeedback } from "./Feedback";
 import { W } from "./words";
 
 // 目標1件の表示と編集。タイトルをタップすると、その場で直せる。
@@ -10,6 +11,7 @@ import { W } from "./words";
 
 const NEXT: Record<GoalStatus, GoalStatus> = { open: "done", done: "dropped", dropped: "open" };
 const LABEL: Record<GoalStatus, string> = { open: "挑戦中", done: `✓ ${W.clear}`, dropped: W.drop };
+const STATUS_TOAST: Record<GoalStatus, string> = { open: "挑戦中に戻した", done: `${W.clear}！`, dropped: W.drop };
 
 export function GoalItem({
   goal,
@@ -24,11 +26,22 @@ export function GoalItem({
   children?: React.ReactNode;
 }) {
   const repo = useRepository();
+  const { toast } = useFeedback();
   const [editing, setEditing] = useState(false);
 
   async function cycle() {
+    const before = goal;
     const status = NEXT[goal.status];
     await repo.goals.put(touch(goal, { status, doneAt: status === "done" ? new Date().toISOString() : undefined }));
+    // 誤タップでもすぐ戻せるよう、数秒間「取り消し」を出す。
+    toast(
+      {
+        text: `${STATUS_TOAST[status]}：${goal.title}`,
+        actionLabel: "取り消し",
+        onAction: () => void repo.goals.put(touch(before, { status: before.status, doneAt: before.doneAt })),
+      },
+      5000,
+    );
   }
 
   if (editing) return <GoalEditor goal={goal} onClose={() => setEditing(false)} />;
@@ -61,6 +74,7 @@ export function GoalItem({
 
 function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void }) {
   const repo = useRepository();
+  const { confirm } = useFeedback();
   const [title, setTitle] = useState(goal.title);
   const [doneWhen, setDoneWhen] = useState(goal.doneWhen ?? "");
   const [period, setPeriod] = useState(goal.period);
@@ -72,7 +86,7 @@ function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void }) {
   }
 
   async function remove() {
-    if (!confirm(`「${goal.title}」を消しますか？\n下につながる目標は消えず、つながりだけが外れます。`)) return;
+    if (!(await confirm(`「${goal.title}」を消しますか？\n下につながる目標は消えず、つながりだけが外れます。`, { okLabel: "消す", danger: true }))) return;
     const children = (await repo.goals.list()).filter((g) => g.parentId === goal.id);
     await repo.goals.putMany(children.map((c) => touch(c, { parentId: undefined })));
     await repo.goals.remove(goal.id);
