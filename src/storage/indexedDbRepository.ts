@@ -32,6 +32,8 @@ class MainQuestDb extends Dexie {
       trainings: "id, order",
       trainingLogs: "id, trainingId, date",
     });
+    // version 3：主人公の見た目。
+    this.version(3).stores({ heroLooks: "id" });
   }
 }
 
@@ -73,6 +75,7 @@ export function createIndexedDbRepository(): Repository {
     habitChecks: collection("habitChecks"),
     trainings: collection("trainings"),
     trainingLogs: collection("trainingLogs"),
+    heroLooks: collection("heroLooks"),
     async replaceAll(data) {
       // 途中で失敗したときに半端な状態にならないよう、1つのトランザクションで行う。
       // Dexie の transaction は型が複雑すぎて TypeScript が解けないため、使う形だけに絞って呼ぶ。

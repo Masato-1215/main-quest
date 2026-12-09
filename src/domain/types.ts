@@ -86,6 +86,14 @@ export type TrainingLog = Entity & {
   date: string;
 };
 
+/** 主人公の見た目。1人分だけ持つ（id は "hero"）。 */
+export type HeroLook = Entity & {
+  hairStyle: "short" | "long" | "pony";
+  hairColor: string;
+  outfitColor: string;
+  skinColor: string;
+};
+
 /** 保存するデータの種類と、その型の対応表。保存の窓口と書き出しファイルで共通に使う。 */
 export type Collections = {
   axes: Axis;
@@ -96,6 +104,7 @@ export type Collections = {
   habitChecks: HabitCheck;
   trainings: Training;
   trainingLogs: TrainingLog;
+  heroLooks: HeroLook;
 };
 
 export type CollectionName = keyof Collections;
@@ -109,4 +118,5 @@ export const COLLECTION_NAMES: CollectionName[] = [
   "habitChecks",
   "trainings",
   "trainingLogs",
+  "heroLooks",
 ];
