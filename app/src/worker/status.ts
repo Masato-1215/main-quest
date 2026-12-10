@@ -1,0 +1,63 @@
+/**
+ * ステータスと、軸ごとの進み具合の API。
+ *
+ * - GET /status  … レベル・経験値・能力値と、最近の判定
+ * - GET /balance … 今月の軸ごとの進み具合（どの軸が予定より遅れているか）
+ */
+import { axisBalance, levelOf, monthOf, STAT_KEYS, STATS, xpForLevel } from "@main-quest/core";
+import { Hono } from "hono";
+import { readMonth } from "./calendar";
+import type { AppBindings } from "./env";
+import { playerState } from "./judge";
+import { todayFor } from "./user";
+
+export const statusRoutes = new Hono<AppBindings>();
+
+statusRoutes.get("/status", async (c) => {
+  const userId = c.get("userId");
+  const db = c.env.DB;
+  const { state } = await playerState(db, userId);
+  const level = levelOf(state.xp);
+  const { results: history } = await db
+    .prepare(
+      `SELECT date, cleared, ratio, xp_delta, penalty_next FROM quest_days
+       WHERE user_id = ? AND judged_at IS NOT NULL ORDER BY date DESC LIMIT 14`,
+    )
+    .bind(userId)
+    .all<{ date: string; cleared: number; ratio: number; xp_delta: number; penalty_next: number }>();
+  return c.json({
+    level,
+    xp: state.xp,
+    levelXp: xpForLevel(level),
+    nextLevelXp: xpForLevel(level + 1),
+    stats: STAT_KEYS.map((key) => ({ key, label: STATS[key], value: state.stats[key] })),
+    history: history.map((h) => ({
+      date: h.date,
+      cleared: h.cleared === 1,
+      ratio: h.ratio,
+      xpDelta: h.xp_delta,
+      penaltyNext: h.penalty_next,
+    })),
+  });
+});
+
+statusRoutes.get("/balance", async (c) => {
+  const userId = c.get("userId");
+  const db = c.env.DB;
+  const today = await todayFor(db, userId, c.env.TIME_ZONE);
+  const month = monthOf(today);
+  const [{ days, quotas }, judged] = await Promise.all([
+    readMonth(db, userId, month),
+    db
+      .prepare("SELECT date, goal_ratio FROM quest_days WHERE user_id = ? AND date LIKE ? AND judged_at IS NOT NULL")
+      .bind(userId, `${month}-%`)
+      .all<{ date: string; goal_ratio: number | null }>(),
+  ]);
+  const ratios = new Map(judged.results.map((r) => [r.date, r.goal_ratio]));
+  const axes = axisBalance({
+    quotas,
+    today,
+    days: days.map((d) => ({ date: d.date, axis: d.axis, goalRatio: ratios.get(d.date) ?? null })),
+  });
+  return c.json({ month, today, axes });
+});

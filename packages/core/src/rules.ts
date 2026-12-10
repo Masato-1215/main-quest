@@ -7,8 +7,11 @@ export const RULES = {
   questXp: { goal: 30, habit: 10, penalty: 15 },
   /** その日が未達成のときに減る経験値の最大（全く手をつけなかったとき）。達成度に応じて軽くなる */
   failPenaltyXp: 50,
-  /** 罰クエストが積み上がる上限（雪だるまの最大） */
-  maxPenaltyQuests: 5,
+  /**
+   * 罰クエストが積み上がる上限（雪だるまの最大）。
+   * 2026-12-10：本人の判断で上限なし（Infinity）。月が変われば 0 に戻る。上限を戻すなら、ここに数を書く
+   */
+  maxPenaltyQuests: Infinity as number,
   /** 現実の節目でもらえる経験値 */
   milestoneXp: { major: 500, minor: 150 },
   /** レベル n から n+1 に上がるのに必要な経験値 = levelStep × n */

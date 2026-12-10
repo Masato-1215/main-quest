@@ -66,7 +66,7 @@ export async function reassign(db: D1Database, userId: string, month: string, to
  * その月の作業日と、軸ごとの回数の配分を読む。
  * 配分は、月の目標 JSON で決めた回数があればそれ、なければロードマップの基本の回数（例：8・8・4）。
  */
-async function readMonth(db: D1Database, userId: string, month: string) {
+export async function readMonth(db: D1Database, userId: string, month: string) {
   const [days, monthly, defaults] = await db.batch([
     db
       .prepare("SELECT date, axis FROM work_days WHERE user_id = ? AND date LIKE ? ORDER BY date")

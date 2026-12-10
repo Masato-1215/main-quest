@@ -13,6 +13,7 @@ import { goalRoutes } from "./goals";
 import { habitRoutes } from "./habits";
 import { questRoutes } from "./quests";
 import { reportRoutes } from "./reports";
+import { statusRoutes } from "./status";
 
 const app = new Hono<AppBindings>().basePath("/api");
 
@@ -29,6 +30,7 @@ app.route("/", habitRoutes);
 app.route("/", calendarRoutes);
 app.route("/", questRoutes);
 app.route("/", reportRoutes);
+app.route("/", statusRoutes);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 

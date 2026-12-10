@@ -4,8 +4,8 @@
  * 1. POST /reports/extract … 報告の文（音声入力でも文字でも）から、AI がクエストごとの数とメモを抜き出す。保存はしない
  * 2. POST /reports         … 利用者が確認・修正した数とメモを保存する
  *
- * 報告できるのは「今日」と「昨日」のクエスト。昨日の分の締め切りは、翌朝の判定のとき
- * （判定の PR で、判定済みの日には報告できないようにする）。
+ * 報告できるのは「今日」と「昨日」のクエストのうち、まだ判定していない日。
+ * 昨日の分の締め切りは、翌朝の判定のとき。
  */
 import { monthOf } from "@main-quest/core";
 import { Hono } from "hono";
@@ -19,12 +19,17 @@ export const reportRoutes = new Hono<AppBindings>();
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** 報告を受け付ける日か（今日か昨日） */
-async function openDates(db: D1Database, userId: string, timeZone: string) {
+/** 報告を受け付ける日か（今日か昨日で、まだ判定していない日） */
+async function isOpen(db: D1Database, userId: string, timeZone: string, date: string) {
   const today = await todayFor(db, userId, timeZone);
   const d = new Date(`${today}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() - 1);
-  return [today, d.toISOString().slice(0, 10)];
+  if (date !== today && date !== d.toISOString().slice(0, 10)) return false;
+  const judged = await db
+    .prepare("SELECT 1 FROM quest_days WHERE user_id = ? AND date = ? AND judged_at IS NOT NULL")
+    .bind(userId, date)
+    .first();
+  return judged === null;
 }
 
 async function questsOf(db: D1Database, userId: string, date: string) {
@@ -41,7 +46,7 @@ reportRoutes.post("/reports/extract", async (c) => {
   const date = typeof body.date === "string" ? body.date : "";
   const text = typeof body.text === "string" ? body.text.trim() : "";
   if (!DATE.test(date) || text === "" || text.length > 4000) return c.json({ error: "invalid_body" }, 400);
-  if (!(await openDates(c.env.DB, userId, c.env.TIME_ZONE)).includes(date)) return c.json({ error: "closed" }, 400);
+  if (!(await isOpen(c.env.DB, userId, c.env.TIME_ZONE, date))) return c.json({ error: "closed" }, 400);
 
   const quests = await questsOf(c.env.DB, userId, date);
   if (quests.length === 0) return c.json({ entries: [] });
@@ -83,7 +88,7 @@ reportRoutes.post("/reports", async (c) => {
     .catch(() => ({}) as Record<string, unknown>);
   const date = typeof body.date === "string" ? body.date : "";
   if (!DATE.test(date) || !Array.isArray(body.entries)) return c.json({ error: "invalid_body" }, 400);
-  if (!(await openDates(db, userId, c.env.TIME_ZONE)).includes(date)) return c.json({ error: "closed" }, 400);
+  if (!(await isOpen(db, userId, c.env.TIME_ZONE, date))) return c.json({ error: "closed" }, 400);
 
   const ids = new Set((await questsOf(db, userId, date)).map((q) => q.id));
   const entries = (body.entries as Record<string, unknown>[]).filter(
