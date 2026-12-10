@@ -23,6 +23,16 @@ questRoutes.get("/quests/today", async (c) => {
   return c.json({ today, day: await loadDay(c.env.DB, userId, today) });
 });
 
+/** 昨日の分（報告の締め切り前なら報告できる） */
+questRoutes.get("/quests/yesterday", async (c) => {
+  const userId = c.get("userId");
+  const today = await todayFor(c.env.DB, userId, c.env.TIME_ZONE);
+  const d = new Date(`${today}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  const date = d.toISOString().slice(0, 10);
+  return c.json({ date, day: await loadDay(c.env.DB, userId, date) });
+});
+
 questRoutes.post("/quests/today", async (c) => {
   const userId = c.get("userId");
   const today = await todayFor(c.env.DB, userId, c.env.TIME_ZONE);
@@ -96,7 +106,10 @@ async function loadDay(db: D1Database, userId: string, date: string) {
       .bind(userId, date),
     db
       .prepare(
-        "SELECT id, kind, axis, title, target, unit, reason, stats_json FROM quests WHERE user_id = ? AND date = ? ORDER BY sort_order",
+        `SELECT q.id, q.kind, q.axis, q.title, q.target, q.unit, q.reason, q.stats_json,
+                COALESCE((SELECT SUM(r.actual) FROM reports r WHERE r.quest_id = q.id), 0) AS actual,
+                (SELECT r.memo FROM reports r WHERE r.quest_id = q.id AND r.memo IS NOT NULL ORDER BY r.id DESC LIMIT 1) AS memo
+         FROM quests q WHERE q.user_id = ? AND q.date = ? ORDER BY q.sort_order`,
       )
       .bind(userId, date),
   ]);
