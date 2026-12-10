@@ -186,3 +186,110 @@ textarea {
   border-color: var(--glow-soft);
   box-shadow: 0 0 8px var(--glow-soft);
 }
+
+select {
+  font: inherit;
+  color: var(--text);
+  background: rgba(4, 10, 18, 0.7);
+  border: 1px solid var(--glow-soft);
+  border-radius: 4px;
+  padding: 12px;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.row > input,
+.row > button {
+  flex: 1;
+  min-width: 0;
+}
+
+.form.spaced {
+  margin: 16px 0 0;
+}
+
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.check input {
+  width: 18px;
+  height: 18px;
+}
+
+button.link {
+  all: unset;
+  cursor: pointer;
+  display: block;
+  line-height: 1.5;
+}
+
+.month-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  letter-spacing: 0.15em;
+}
+.month-nav button {
+  padding: 6px 14px;
+}
+
+.quota-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+.quota-row b {
+  color: var(--glow);
+  font-weight: normal;
+  font-size: 1rem;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.weekday {
+  text-align: center;
+  font-size: 0.7rem;
+  color: var(--muted);
+  padding-bottom: 4px;
+}
+.day {
+  aspect-ratio: 1 / 1.15;
+  padding: 4px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  letter-spacing: 0;
+  font-size: 0.85rem;
+  color: var(--text);
+  border-color: rgba(127, 212, 255, 0.12);
+}
+.day.work {
+  border-color: var(--glow);
+  box-shadow: 0 0 6px var(--glow-soft);
+}
+.day.today .num {
+  color: var(--glow);
+  text-decoration: underline;
+}
+.day.past {
+  opacity: 0.4;
+  cursor: default;
+}
+.axis-tag {
+  font-size: 0.6rem;
+  color: var(--glow);
+}

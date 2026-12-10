@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { api, ApiError } from "../api";
 import { Window } from "../Window";
+import { Habits } from "./Habits";
 
 /**
- * 設定。今はデータの取り込みとログアウトだけ。
+ * 設定。習慣の登録、データの取り込み、ログアウト。
  *
  * 取り込みは、ロードマップ JSON と月の目標 JSON のどちらも同じ欄に入れられる。
  * "month" という項目があれば月の目標、なければロードマップとして扱う。
@@ -75,6 +76,7 @@ export function Settings({ onLogout }: { onLogout: () => void }) {
 
   return (
     <>
+      <Habits />
       <Window title="データ取り込み">
         <div className="form">
           <label className="file-button">
