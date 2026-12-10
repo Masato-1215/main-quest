@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../api";
 import { Window } from "../Window";
+import { Understanding } from "./Understanding";
 
 interface Quest {
   id: number;
@@ -51,6 +52,7 @@ export function Quests() {
   const [open, setOpen] = useState<number | null>(null);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [last, setLast] = useState<Last | null>(null);
+  const [talk, setTalk] = useState(false);
 
   async function reload() {
     const [t, y] = await Promise.all([
@@ -135,6 +137,12 @@ export function Quests() {
         )}
       </Window>
       {day && !day.judged && day.quests.length > 0 && <Report key={day.date} day={day} onSaved={reload} />}
+      {day && (
+        <button type="button" className="secondary wide" onClick={() => setTalk(!talk)}>
+          {talk ? "閉じる" : "クエストが目標とずれている"}
+        </button>
+      )}
+      {talk && <Understanding />}
     </>
   );
 }

@@ -526,3 +526,58 @@ button.secondary {
 .history-list .xp {
   text-align: right;
 }
+
+/* AI の理解を直す対話 */
+button.wide {
+  width: 100%;
+  margin-bottom: 16px;
+}
+button.small {
+  padding: 6px 10px;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  flex: none;
+}
+.rule-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rule-list li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  border-left: 2px solid var(--glow);
+  padding-left: 10px;
+}
+.chat {
+  max-height: 320px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.chat-line {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  max-width: 88%;
+}
+.chat-line.user {
+  align-self: flex-end;
+  background: rgba(127, 212, 255, 0.1);
+}
+.chat-line.assistant {
+  align-self: flex-start;
+  border: 1px solid var(--glow-soft);
+  color: var(--glow);
+}
