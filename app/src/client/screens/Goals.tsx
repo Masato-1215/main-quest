@@ -9,12 +9,21 @@ interface Goal {
   period: string;
   title: string;
   measure: string | null;
+  sessions: number | null;
   status: string;
 }
 interface GoalsResponse {
   goals: Goal[];
   sessions: { month: string; axis: string; count: number }[];
-  habits: { id: number; name: string; goal_text: string | null; supports_axis: string | null }[];
+  habits: {
+    id: number;
+    name: string;
+    axis: string | null;
+    note: string | null;
+    goal_text: string | null;
+    supports_axis: string | null;
+  }[];
+  defaultSessions: { axis: string; count: number }[];
 }
 
 /**
@@ -25,7 +34,7 @@ export function Goals() {
   const [data, setData] = useState<GoalsResponse | null>(null);
 
   useEffect(() => {
-    api<GoalsResponse>("/goals").then(setData).catch(() => setData({ goals: [], sessions: [], habits: [] }));
+    api<GoalsResponse>("/goals").then(setData).catch(() => setData({ goals: [], sessions: [], habits: [], defaultSessions: [] }));
   }, []);
 
   if (!data) return null;
@@ -69,6 +78,13 @@ export function Goals() {
       <Window title={`${shownYear}年${shownYear === year ? "" : "（次）"}`}>
         <GoalList goals={pick("yearly", shownYear)} />
       </Window>
+      {data.defaultSessions.length > 0 && (
+        <Window title="月の基本の作業回数">
+          <p className="system-line">
+            {data.defaultSessions.map((s) => `${s.axis} ${s.count}`).join(" / ")}
+          </p>
+        </Window>
+      )}
       <Window title="最終ゴール">
         <GoalList goals={pick("final")} />
       </Window>
@@ -77,9 +93,10 @@ export function Goals() {
           <ul className="goal-list">
             {data.habits.map((h) => (
               <li key={h.id}>
-                <span className="axis">{h.name}</span>
-                {h.goal_text}
+                <span className="axis">{h.axis ?? h.name}</span>
+                {h.name}
                 {h.supports_axis && <span className="muted">（{h.supports_axis}のため）</span>}
+                {h.note && <div className="muted">{h.note}</div>}
               </li>
             ))}
           </ul>
@@ -97,6 +114,7 @@ function GoalList({ goals }: { goals: Goal[] }) {
         <li key={g.id}>
           <span className="axis">{g.axis}</span>
           {g.title}
+          {g.level === "quarterly" && g.sessions !== null && <span className="muted">（{g.sessions}回）</span>}
         </li>
       ))}
     </ul>

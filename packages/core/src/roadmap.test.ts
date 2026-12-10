@@ -20,13 +20,47 @@ describe("まさとさんのデータ（docs/sample-data）", () => {
     expect([count("final"), count("yearly"), count("quarterly")]).toEqual([4, 40, 16]);
   });
 
-  it("英語は習慣として取り出され、本業に紐づく", () => {
+  it("形2：最終ゴールの年は、その軸の年の目印の最後の年（2036）で埋まる", () => {
+    const parsed = parseRoadmap(sample("roadmap.json"));
+    if (!parsed.ok) throw new Error();
+    expect(parsed.value.final_goals.every((g) => g.year === 2036)).toBe(true);
+  });
+
+  it("形2：四半期は 2027-Q1 の形になり、作業回数を持つ（英語は null）", () => {
+    const parsed = parseRoadmap(sample("roadmap.json"));
+    if (!parsed.ok) throw new Error();
+    const q1 = roadmapToGoals(parsed.value).filter((g) => g.level === "quarterly" && g.period === "2027-Q1");
+    expect(q1.map((g) => [g.axis, g.sessions])).toEqual([
+      ["本業", 12],
+      ["個人開発", 24],
+      ["作家", 24],
+      ["英語", null],
+    ]);
+  });
+
+  it("形2：habits の「英語を毎日30分やる」がそのまま習慣になり、本業に紐づく", () => {
     const parsed = parseRoadmap(sample("roadmap.json"));
     if (!parsed.ok) throw new Error();
     const habits = habitsFromRoadmap(parsed.value);
     expect(habits).toHaveLength(1);
-    expect(habits[0]).toMatchObject({ name: "英語", supportsAxis: "本業" });
-    expect(habits[0]?.goalText).toContain("C1");
+    expect(habits[0]).toMatchObject({
+      axis: "英語",
+      name: "英語を毎日30分やる",
+      supportsAxis: "本業",
+      goalText: "英語が第二言語として使える",
+    });
+    expect(habits[0]?.note).toContain("AI英会話");
+  });
+
+  it("形2：月の基本の作業回数と、メモを読む（数字でない note は読み飛ばす）", () => {
+    const parsed = parseRoadmap(sample("roadmap.json"));
+    if (!parsed.ok) throw new Error();
+    expect(parsed.value.monthly_sessions).toEqual([
+      { axis: "作家", count: 8 },
+      { axis: "個人開発", count: 8 },
+      { axis: "本業", count: 4 },
+    ]);
+    expect(parsed.value.notes).toHaveLength(4);
   });
 
   it("monthly-2026-12.json を読める", () => {
@@ -40,6 +74,41 @@ describe("まさとさんのデータ（docs/sample-data）", () => {
     const goals = monthlyPlanToGoals(parsed.value);
     expect(goals).toHaveLength(4);
     expect(goals.every((g) => g.level === "monthly" && g.period === "2026-12")).toBe(true);
+  });
+});
+
+describe("形1（平らに並ぶ形）", () => {
+  const flat = {
+    final_goals: [
+      { axis: "作家", year: 2036, goal: "出版する" },
+      { axis: "英語", year: 2036, goal: "C1" },
+    ],
+    yearly: [{ axis: "英語", year: 2027, milestone: "A2", measure: "評価" }],
+    quarterly: [{ axis: "作家", quarter: "2027-Q1", goal: "題材", done_when: "メモ" }],
+  };
+
+  it("読める。四半期の作業回数は null、習慣は軸の名前のまま作られる", () => {
+    const parsed = parseRoadmap(flat);
+    if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
+    expect(roadmapToGoals(parsed.value).find((g) => g.level === "quarterly")?.sessions).toBeNull();
+    expect(habitsFromRoadmap(parsed.value)).toEqual([
+      { axis: "英語", name: "英語", note: null, goalText: "C1", supportsAxis: "本業" },
+    ]);
+  });
+});
+
+describe("形2 の間違いの知らせ方", () => {
+  it("軸の中の場所まで示す", () => {
+    const result = parseRoadmap({
+      final_goals: [],
+      axes: [{ axis: "本業", yearly: [{ year: 2027, goal: "", done_when: "x" }], quarterly: [{ year: 2027, quarter: 5, goal: "a", done_when: "b" }] }],
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toEqual([
+      "axes[0].yearly[0].goal に文字が入っていません。",
+      "axes[0].quarterly[0].quarter は 1〜4 にしてください。",
+    ]);
   });
 });
 
@@ -103,6 +172,9 @@ describe("roadmapToGoals の並び順", () => {
         { axis: "作家", year: 2027, milestone: "C", measure: "c" },
       ],
       quarterly: [],
+      habits: [],
+      monthly_sessions: [],
+      notes: [],
     });
     expect(goals.map((g) => [g.title, g.sortOrder])).toEqual([
       ["A", 0],

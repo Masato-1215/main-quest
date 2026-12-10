@@ -38,13 +38,22 @@ export function Settings({ onLogout }: { onLogout: () => void }) {
         const r = await api<{ month: string; goals: number }>("/import/monthly", { body: json });
         setLines([{ text: `${r.month} の目標を取り込みました。目標 ${r.goals}。` }]);
       } else {
-        const r = await api<{ final: number; yearly: number; quarterly: number; habits: string[] }>(
+        const r = await api<{
+          final: number;
+          yearly: number;
+          quarterly: number;
+          habits: string[];
+          monthlySessions: { axis: string; count: number }[];
+        }>(
           "/import/roadmap",
           { body: json },
         );
         setLines([
           { text: `ロードマップを取り込みました。最終 ${r.final} / 年 ${r.yearly} / 四半期 ${r.quarterly}。` },
-          ...(r.habits.length > 0 ? [{ text: `習慣として登録：${r.habits.join("、")}` }] : []),
+          ...(r.habits.length > 0 ? [{ text: `習慣：${r.habits.join("、")}` }] : []),
+          ...(r.monthlySessions.length > 0
+            ? [{ text: `月の基本の作業回数：${r.monthlySessions.map((s) => `${s.axis} ${s.count}`).join(" / ")}` }]
+            : []),
         ]);
       }
       setText("");

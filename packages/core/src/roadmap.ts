@@ -1,6 +1,12 @@
 /**
  * ロードマップ JSON と月の目標 JSON を読み、アプリの「目標」と「習慣」の形に変える。
  *
+ * ロードマップ JSON は2つの形を読める：
+ *   - 形1（プロジェクトの共通形式）… final_goals / yearly / quarterly が平らに並ぶ
+ *   - 形2（2026-12-10 にもらった形）… 軸ごとに axes[].yearly / axes[].quarterly がまとまり、
+ *     habits・monthly_sessions・notes も入る
+ * どちらも、読んだあとは同じ Roadmap の形にそろえる。
+ *
  * 流れ：
  *   1. parseRoadmap / parseMonthlyPlan … 形が正しいかを確かめる（間違いは日本語で全部返す）
  *   2. roadmapToGoals / monthlyPlanToGoals … DB に入れやすい「目標の行」に変える
@@ -24,10 +30,19 @@ export function isGoalAxis(axis: string): axis is GoalAxis {
 
 // ---- 入力の形（JSON のまま） ----
 
+/** 読んだあとにそろえる形。形1・形2 のどちらから読んでもこれになる */
 export interface Roadmap {
-  final_goals: { axis: string; year: number; goal: string }[];
+  /** year は形2では書かれないので、その軸の年の目印の最後の年で埋める（なければ null） */
+  final_goals: { axis: string; year: number | null; goal: string }[];
   yearly: { axis: string; year: number; milestone: string; measure: string }[];
-  quarterly: { axis: string; quarter: string; goal: string; done_when: string }[];
+  /** sessions はその四半期の作業回数（形2だけ。英語のような習慣は null） */
+  quarterly: { axis: string; quarter: string; goal: string; done_when: string; sessions: number | null }[];
+  /** 形2の habits。形1では空 */
+  habits: { axis: string; name: string; note: string | null }[];
+  /** 月の作業回数の基本の配分（形2の monthly_sessions）。月の目標 JSON がない月はこれを使う */
+  monthly_sessions: { axis: string; count: number }[];
+  /** ロードマップ全体へのメモ（形2の notes）。AI にクエストを作らせるときに渡す */
+  notes: string[];
 }
 
 export interface MonthlyPlan {
@@ -49,12 +64,18 @@ export interface GoalRow {
   title: string;
   /** 達成の基準（measure / done_when）。最終ゴールにはない */
   measure: string | null;
+  /** その期間の作業回数（四半期だけ。なければ null） */
+  sessions: number | null;
   /** 同じ期間・軸の中での並び順（JSON に書かれた順） */
   sortOrder: number;
 }
 
 export interface HabitSeed {
+  /** どの軸の習慣か（英語など） */
+  axis: string;
   name: string;
+  /** 習慣のやり方のメモ（例：「内訳はAI英会話と英単語」） */
+  note: string | null;
   /** 数字で測れるゴール（例：「CEFR C1」）。取り込み時は最終ゴールの文をそのまま入れる */
   goalText: string | null;
   /** どの目標のための習慣か */
@@ -66,8 +87,13 @@ export type ParseResult<T> = { ok: true; value: T } | { ok: false; errors: strin
 // ---- 1. 形を確かめる ----
 
 export function parseRoadmap(input: unknown): ParseResult<Roadmap> {
-  const errors: string[] = [];
   if (!isObject(input)) return { ok: false, errors: ["JSON の一番外側が { } になっていません。"] };
+  return "axes" in input ? parseRoadmapByAxis(input) : parseFlatRoadmap(input);
+}
+
+/** 形1：final_goals / yearly / quarterly が平らに並ぶ形 */
+function parseFlatRoadmap(input: Obj): ParseResult<Roadmap> {
+  const errors: string[] = [];
 
   const finalGoals = checkList(input, "final_goals", errors, (item, at) => {
     checkAxis(item, at, errors);
@@ -92,8 +118,98 @@ export function parseRoadmap(input: unknown): ParseResult<Roadmap> {
   if (errors.length > 0) return { ok: false, errors };
   return {
     ok: true,
-    value: { final_goals: finalGoals, yearly, quarterly } as Roadmap,
+    value: {
+      final_goals: finalGoals.map((g) => ({ axis: g.axis as string, year: g.year as number, goal: g.goal as string })),
+      yearly: yearly as unknown as Roadmap["yearly"],
+      quarterly: quarterly.map((q) => ({
+        axis: q.axis as string,
+        quarter: q.quarter as string,
+        goal: q.goal as string,
+        done_when: q.done_when as string,
+        sessions: null,
+      })),
+      habits: [],
+      monthly_sessions: [],
+      notes: [],
+    },
   };
+}
+
+/** 形2：軸ごとに年・四半期の目標がまとまっている形 */
+function parseRoadmapByAxis(input: Obj): ParseResult<Roadmap> {
+  const errors: string[] = [];
+  const value: Roadmap = { final_goals: [], yearly: [], quarterly: [], habits: [], monthly_sessions: [], notes: [] };
+
+  const axes = checkList(input, "axes", errors, (item, at) => {
+    checkAxis(item, at, errors);
+    checkList(item, "yearly", errors, (y, yAt) => {
+      checkInt(y, "year", yAt, errors);
+      checkText(y, "goal", yAt, errors);
+      checkText(y, "done_when", yAt, errors);
+    }, at);
+    checkList(item, "quarterly", errors, (q, qAt) => {
+      checkInt(q, "year", qAt, errors);
+      if (![1, 2, 3, 4].includes(q.quarter as number)) errors.push(`${qAt}.quarter は 1〜4 にしてください。`);
+      checkText(q, "goal", qAt, errors);
+      checkText(q, "done_when", qAt, errors);
+      if (q.sessions !== undefined && q.sessions !== null && !Number.isInteger(q.sessions)) {
+        errors.push(`${qAt}.sessions は整数か null にしてください。`);
+      }
+    }, at);
+  });
+  const finals = checkList(input, "final_goals", errors, (item, at) => {
+    checkAxis(item, at, errors);
+    checkText(item, "goal", at, errors);
+    if (item.year !== undefined && !Number.isInteger(item.year)) errors.push(`${at}.year は整数にしてください。`);
+  });
+  const habits = "habits" in input
+    ? checkList(input, "habits", errors, (item, at) => {
+        checkAxis(item, at, errors);
+        checkText(item, "name", at, errors);
+      })
+    : [];
+  if ("notes" in input && !(Array.isArray(input.notes) && input.notes.every((n) => typeof n === "string"))) {
+    errors.push("notes は文字の配列にしてください。");
+  }
+  const monthly = input.monthly_sessions;
+  if (monthly !== undefined && !isObject(monthly)) errors.push("monthly_sessions は { } にしてください。");
+
+  if (errors.length > 0) return { ok: false, errors };
+
+  for (const a of axes) {
+    const axis = a.axis as string;
+    for (const y of a.yearly as Obj[]) {
+      value.yearly.push({ axis, year: y.year as number, milestone: y.goal as string, measure: y.done_when as string });
+    }
+    for (const q of a.quarterly as Obj[]) {
+      value.quarterly.push({
+        axis,
+        quarter: `${q.year as number}-Q${q.quarter as number}`,
+        goal: q.goal as string,
+        done_when: q.done_when as string,
+        sessions: (q.sessions as number | null | undefined) ?? null,
+      });
+    }
+  }
+  for (const f of finals) {
+    const axis = f.axis as string;
+    const years = value.yearly.filter((y) => y.axis === axis).map((y) => y.year);
+    const year = (f.year as number | undefined) ?? (years.length > 0 ? Math.max(...years) : null);
+    value.final_goals.push({ axis, year, goal: f.goal as string });
+  }
+  value.habits = habits.map((h) => ({
+    axis: h.axis as string,
+    name: h.name as string,
+    note: typeof h.note === "string" && h.note.trim() !== "" ? h.note : null,
+  }));
+  if (isObject(monthly)) {
+    // "note" のような数字でない項目は読み飛ばす
+    for (const [axis, count] of Object.entries(monthly)) {
+      if (Number.isInteger(count) && (count as number) >= 0) value.monthly_sessions.push({ axis, count: count as number });
+    }
+  }
+  value.notes = (input.notes as string[] | undefined) ?? [];
+  return { ok: true, value };
 }
 
 export function parseMonthlyPlan(input: unknown): ParseResult<MonthlyPlan> {
@@ -128,9 +244,10 @@ export function roadmapToGoals(roadmap: Roadmap): GoalRow[] {
     ...roadmap.final_goals.map((g) => ({
       level: "final" as const,
       axis: g.axis,
-      period: String(g.year),
+      period: g.year === null ? "" : String(g.year),
       title: g.goal,
       measure: null,
+      sessions: null,
     })),
     ...roadmap.yearly.map((g) => ({
       level: "yearly" as const,
@@ -138,6 +255,7 @@ export function roadmapToGoals(roadmap: Roadmap): GoalRow[] {
       period: String(g.year),
       title: g.milestone,
       measure: g.measure,
+      sessions: null,
     })),
     ...roadmap.quarterly.map((g) => ({
       level: "quarterly" as const,
@@ -145,6 +263,7 @@ export function roadmapToGoals(roadmap: Roadmap): GoalRow[] {
       period: g.quarter,
       title: g.goal,
       measure: g.done_when,
+      sessions: g.sessions,
     })),
   ]);
 }
@@ -157,6 +276,7 @@ export function monthlyPlanToGoals(plan: MonthlyPlan): GoalRow[] {
       period: plan.month,
       title: g.goal,
       measure: g.done_when,
+      sessions: plan.sessions.find((x) => x.axis === g.axis)?.count ?? null,
     })),
   );
 }
@@ -164,19 +284,31 @@ export function monthlyPlanToGoals(plan: MonthlyPlan): GoalRow[] {
 // ---- 3. 習慣を取り出す ----
 
 /**
- * 目標クエストの軸（本業・個人開発・作家）ではない軸を、習慣として取り出す。
- * 例：英語 → 名前「英語」、ゴールは最終ゴールの文、本業のための習慣。
+ * 習慣を取り出す。
+ * - JSON に habits があれば、それをそのまま使う（例：「英語を毎日30分やる」）
+ * - habits に書かれていない軸のうち、目標クエストの軸（本業・個人開発・作家）でないものは、
+ *   軸の名前のまま習慣にする（例：英語 → 「英語」）
+ * ゴールの文はその軸の最終ゴール。英語は本業のための習慣として紐づける。
  */
 export function habitsFromRoadmap(roadmap: Roadmap): HabitSeed[] {
+  const goalOf = (axis: string) => roadmap.final_goals.find((g) => g.axis === axis)?.goal ?? null;
+  const seeds: HabitSeed[] = roadmap.habits.map((h) => ({
+    axis: h.axis,
+    name: h.name,
+    note: h.note,
+    goalText: goalOf(h.axis),
+    supportsAxis: HABIT_AXIS_SUPPORTS[h.axis] ?? null,
+  }));
+
+  const covered = new Set(seeds.map((h) => h.axis));
   const axes = new Set<string>();
   for (const list of [roadmap.final_goals, roadmap.yearly, roadmap.quarterly]) {
-    for (const g of list) if (!isGoalAxis(g.axis)) axes.add(g.axis);
+    for (const g of list) if (!isGoalAxis(g.axis) && !covered.has(g.axis)) axes.add(g.axis);
   }
-  return [...axes].map((axis) => ({
-    name: axis,
-    goalText: roadmap.final_goals.find((g) => g.axis === axis)?.goal ?? null,
-    supportsAxis: HABIT_AXIS_SUPPORTS[axis] ?? null,
-  }));
+  for (const axis of axes) {
+    seeds.push({ axis, name: axis, note: null, goalText: goalOf(axis), supportsAxis: HABIT_AXIS_SUPPORTS[axis] ?? null });
+  }
+  return seeds;
 }
 
 // ---- 小さな道具 ----
@@ -198,14 +330,21 @@ function isObject(v: unknown): v is Obj {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-function checkList(input: Obj, key: string, errors: string[], check: (item: Obj, at: string) => void): Obj[] {
+function checkList(
+  input: Obj,
+  key: string,
+  errors: string[],
+  check: (item: Obj, at: string) => void,
+  parentAt?: string,
+): Obj[] {
+  const path = parentAt ? `${parentAt}.${key}` : key;
   const list = input[key];
   if (!Array.isArray(list)) {
-    errors.push(`${key} がありません（[ ] の形で入れてください）。`);
+    errors.push(`${path} がありません（[ ] の形で入れてください）。`);
     return [];
   }
   list.forEach((item, i) => {
-    const at = `${key}[${i}]`;
+    const at = `${path}[${i}]`;
     if (!isObject(item)) errors.push(`${at} が { } になっていません。`);
     else check(item, at);
   });
