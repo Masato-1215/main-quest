@@ -37,3 +37,14 @@ export function toLocalTime(instant: Date, timeZone: string): string {
 export function monthOf(date: LocalDate): string {
   return date.slice(0, 7);
 }
+
+/** "2027-01" の前の月（"2026-12"） */
+export function prevMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+}
+
+/** その月の1日（"2027-01" → "2027-01-01"） */
+export function firstDayOf(month: string): LocalDate {
+  return `${month}-01`;
+}

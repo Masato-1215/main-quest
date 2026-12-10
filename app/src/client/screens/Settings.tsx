@@ -3,6 +3,7 @@ import { api, ApiError } from "../api";
 import { Window } from "../Window";
 import { Habits } from "./Habits";
 import { Notify } from "./Notify";
+import { Rules } from "./Rules";
 
 /**
  * 設定。毎朝の通知、習慣の登録、データの取り込み、ログアウト。
@@ -14,6 +15,7 @@ export function Settings({ onLogout }: { onLogout: () => void }) {
   const [text, setText] = useState("");
   const [lines, setLines] = useState<{ text: string; warn?: boolean }[]>([]);
   const [busy, setBusy] = useState(false);
+  const [showRules, setShowRules] = useState(false);
   const [usage, setUsage] = useState<{ costJpy: number; calls: number; limitJpy: number; month: string } | null>(null);
 
   useEffect(() => {
@@ -80,8 +82,13 @@ export function Settings({ onLogout }: { onLogout: () => void }) {
     onLogout();
   }
 
+  if (showRules) return <Rules onClose={() => setShowRules(false)} />;
+
   return (
     <>
+      <button type="button" className="secondary wide" onClick={() => setShowRules(true)}>
+        説明とルール
+      </button>
       <Notify />
       <Habits />
       <Window title="データ取り込み">
@@ -107,19 +114,21 @@ export function Settings({ onLogout }: { onLogout: () => void }) {
           </p>
         ))}
       </Window>
-      {usage && (
-        <Window title="AIの費用">
-          <p className="system-line">
-            {usage.month}：推定 <b className="num">{usage.costJpy}</b> 円 / {usage.limitJpy} 円（{usage.calls} 回）
-          </p>
-          <p className="system-line muted">1ドル＝155円で計算した目安です。</p>
-        </Window>
-      )}
       <Window title="アカウント">
         <button type="button" onClick={logout}>
           ログアウト
         </button>
       </Window>
+      {usage && (
+        // ふだんは見えないように畳んでおく。タップで開く
+        <details className="hidden-info">
+          <summary>AIの利用状況</summary>
+          <p className="system-line">
+            {usage.month}：推定 <b className="num">{usage.costJpy}</b> 円 / {usage.limitJpy} 円（{usage.calls} 回）
+          </p>
+          <p className="system-line muted">1ドル＝155円で計算した目安です。</p>
+        </details>
+      )}
     </>
   );
 }

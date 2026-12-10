@@ -14,6 +14,7 @@ import { BUDGET, budgetState, JPY_PER_USD, MODELS } from "./ai/pricing";
 import { QUEST_SYSTEM, QuestOutput, questUserPrompt, type QuestContext } from "./ai/questPrompt";
 import type { AppBindings, Env } from "./env";
 import { lastJudgement, settle } from "./judge";
+import { ensureMonthSafe } from "./month";
 import { todayFor } from "./user";
 
 export const questRoutes = new Hono<AppBindings>();
@@ -37,8 +38,9 @@ questRoutes.get("/quests/yesterday", async (c) => {
 questRoutes.post("/quests/today", async (c) => {
   const userId = c.get("userId");
   const today = await todayFor(c.env.DB, userId, c.env.TIME_ZONE);
-  // 前日までを判定してから（罰クエストの数が決まる）、今日のクエストを作る
+  // 前日までを判定し（罰クエストの数が決まる）、月が変わっていれば今月の目標を作ってから、今日のクエストを作る
   await settle(c.env.DB, userId, today);
+  await ensureMonthSafe(c.env, userId, today);
   const day = (await loadDay(c.env.DB, userId, today)) ?? (await createDay(c.env, userId, today));
   return c.json({ today, day, last: await lastJudgement(c.env.DB, userId, today) });
 });

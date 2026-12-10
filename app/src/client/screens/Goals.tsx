@@ -14,7 +14,22 @@ interface Goal {
   sessions: number | null;
   status: string;
 }
+interface MonthPlan {
+  month: string;
+  source: "ai" | "fallback" | "imported" | null;
+  message: string | null;
+  review: {
+    month: string;
+    axes: { axis: string; planned: number; done: number }[];
+    judgedDays: number;
+    clearedDays: number;
+    xpTotal: number;
+    summary: string;
+    comments: { axis: string; comment: string }[];
+  } | null;
+}
 interface GoalsResponse {
+  plan: MonthPlan | null;
   goals: Goal[];
   sessions: { month: string; axis: string; count: number }[];
   habits: {
@@ -36,7 +51,7 @@ export function Goals() {
   const [data, setData] = useState<GoalsResponse | null>(null);
 
   useEffect(() => {
-    api<GoalsResponse>("/goals").then(setData).catch(() => setData({ goals: [], sessions: [], habits: [], defaultSessions: [] }));
+    api<GoalsResponse>("/goals").then(setData).catch(() => setData({ plan: null, goals: [], sessions: [], habits: [], defaultSessions: [] }));
   }, []);
 
   if (!data) return null;
@@ -65,10 +80,14 @@ export function Goals() {
 
   return (
     <>
+      {data.plan?.message && (data.plan.source !== "imported" || data.plan.review) && (
+        <p className="system-line">{data.plan.message}</p>
+      )}
       <Window title={`今月 ${month}`}>
         <Balance />
         <GoalList goals={pick("monthly", month)} />
       </Window>
+      {data.plan?.review && <Review review={data.plan.review} />}
       <Window title={`四半期 ${shownQuarter}${shownQuarter === quarter ? "" : "（次）"}`}>
         <GoalList goals={pick("quarterly", shownQuarter)} />
       </Window>
@@ -116,5 +135,35 @@ function GoalList({ goals }: { goals: Goal[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** 先月の振り返り。数字はアプリが数え、文章は月初に AI が書く */
+function Review({ review }: { review: NonNullable<MonthPlan["review"]> }) {
+  const comment = (axis: string) => review.comments.find((c) => c.axis === axis)?.comment;
+  return (
+    <Window title={`先月の振り返り ${review.month}`}>
+      <p className="system-line muted">
+        判定 {review.judgedDays}日 / 全部達成 {review.clearedDays}日 / 経験値 {review.xpTotal >= 0 ? "+" : ""}
+        {review.xpTotal}
+      </p>
+      {review.summary && <p className="system-line">{review.summary}</p>}
+      <ul className="goal-list">
+        {review.axes.map((a) => (
+          <li key={a.axis}>
+            <span className="axis">{a.axis}</span>
+            {a.done} / {a.planned}回{comment(a.axis) && <div className="muted">{comment(a.axis)}</div>}
+          </li>
+        ))}
+        {review.comments
+          .filter((c) => !review.axes.some((a) => a.axis === c.axis))
+          .map((c) => (
+            <li key={c.axis}>
+              <span className="axis">{c.axis}</span>
+              <span className="muted">{c.comment}</span>
+            </li>
+          ))}
+      </ul>
+    </Window>
   );
 }
