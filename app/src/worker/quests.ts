@@ -3,11 +3,12 @@
  *
  * - GET  /quests/today    … 今日のクエスト（まだなければ null）
  * - POST /quests/today    … 前日までを判定し、今日のクエストを作る（もうあれば、作り直さずにそれを返す）
+ * - POST /quests/today/redo … 空の日・標準のクエストで報告前の日だけ、作り直す
  *
  * クエストは1日1回だけ作る。利用者は断ったり差し替えたりできない。
  * 毎朝の自動作成と通知は、後の PR で定時実行からこの処理を呼ぶ。
  */
-import { fallbackQuests, monthOf, normalizeQuests, type QuestDraft, type StatKey } from "@main-quest/core";
+import { canRedoQuests, fallbackQuests, monthOf, normalizeQuests, type QuestDraft, type StatKey } from "@main-quest/core";
 import { Hono } from "hono";
 import { AiUnavailableError, callStructured, monthCostJpy } from "./ai/client";
 import { BUDGET, budgetState, JPY_PER_USD, MODELS } from "./ai/pricing";
@@ -43,6 +44,35 @@ questRoutes.post("/quests/today", async (c) => {
   await ensureMonthSafe(c.env, userId, today);
   const day = (await loadDay(c.env.DB, userId, today)) ?? (await createDay(c.env, userId, today));
   return c.json({ today, day, last: await lastJudgement(c.env.DB, userId, today) });
+});
+
+/**
+ * 今日のクエストを作り直す。クエストが1つもない日か、AI が使えずに標準のクエストになった
+ * 報告前の日だけ（決まりは core の canRedoQuests）。罰クエストの数は前日の判定から同じに決まる
+ */
+questRoutes.post("/quests/today/redo", async (c) => {
+  const userId = c.get("userId");
+  const db = c.env.DB;
+  const today = await todayFor(db, userId, c.env.TIME_ZONE);
+  const row = await db
+    .prepare(
+      `SELECT d.source, d.judged_at IS NOT NULL AS judged,
+              (SELECT COUNT(*) FROM quests q WHERE q.user_id = d.user_id AND q.date = d.date) AS quests,
+              (SELECT COUNT(*) FROM reports r WHERE r.user_id = d.user_id AND r.date = d.date) AS reports
+       FROM quest_days d WHERE d.user_id = ? AND d.date = ?`,
+    )
+    .bind(userId, today)
+    .first<{ source: "ai" | "fallback"; judged: number; quests: number; reports: number }>();
+  if (!row) return c.json({ error: "no_day" }, 400);
+  const ok = canRedoQuests({ questCount: row.quests, source: row.source, reportCount: row.reports, judged: row.judged === 1 });
+  if (!ok) return c.json({ error: "cannot_redo" }, 400);
+
+  await db.batch([
+    db.prepare("DELETE FROM quests WHERE user_id = ? AND date = ?").bind(userId, today),
+    db.prepare("DELETE FROM quest_days WHERE user_id = ? AND date = ?").bind(userId, today),
+  ]);
+  const day = await createDay(c.env, userId, today);
+  return c.json({ today, day, last: await lastJudgement(db, userId, today) });
 });
 
 questRoutes.get("/usage", async (c) => {

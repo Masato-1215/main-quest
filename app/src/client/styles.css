@@ -614,3 +614,8 @@ dl.rules {
   cursor: pointer;
   margin-bottom: 8px;
 }
+
+button.redo {
+  width: 100%;
+  margin-top: 12px;
+}

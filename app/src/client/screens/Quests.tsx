@@ -75,6 +75,19 @@ export function Quests() {
     }
   }
 
+  async function redo() {
+    setBusy(true);
+    try {
+      await api("/quests/today/redo", { method: "POST" });
+      await reload();
+    } catch {
+      // 作り直せない日（報告済みなど）は、今の表示のまま
+      await reload();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (today === undefined) return null;
   const day = which === "yesterday" && yesterday ? yesterday : today;
 
@@ -124,6 +137,12 @@ export function Quests() {
               ))}
             </ul>
             {day.source === "fallback" && <p className="system-line muted">AIに接続できなかったため、標準のクエストです。</p>}
+            {day.quests.length === 0 && <p className="system-line warn">クエストが1つもありません。</p>}
+            {which === "today" && (day.quests.length === 0 || (day.source === "fallback" && day.quests.every((q) => q.actual === 0))) && (
+              <button type="button" className="redo" onClick={redo} disabled={busy}>
+                {busy ? "生成中…" : "クエストを作り直す"}
+              </button>
+            )}
           </>
         )}
       </Window>

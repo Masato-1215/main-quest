@@ -123,3 +123,20 @@ export function fallbackMonthPlan(
       ];
   return { month, sessions, goals };
 }
+
+// ---- 作り直し ----
+
+/**
+ * 今日のクエストを作り直してよいか。
+ * クエストは断れない決まりなので、作り直せるのは「AI が使えずにできた標準のクエストで、まだ何も報告していない日」か
+ * 「クエストが1つもない日」だけ。判定が済んだ日は作り直せない。
+ */
+export function canRedoQuests(day: {
+  questCount: number;
+  source: "ai" | "fallback";
+  reportCount: number;
+  judged: boolean;
+}): boolean {
+  if (day.judged || day.reportCount > 0) return false;
+  return day.questCount === 0 || day.source === "fallback";
+}
