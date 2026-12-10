@@ -50,6 +50,7 @@ main に入ると GitHub Actions が自動でデプロイします。その前�
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare のアカウント ID | Cloudflare のダッシュボードで「Workers & Pages」を開くと右側に出る |
 | `CLOUDFLARE_API_TOKEN` | デプロイ用の API トークン | My Profile → API Tokens → Create Token →「Edit Cloudflare Workers」テンプレートを選び、権限に「D1: Edit」を足して作る |
 | `APP_PASSWORD` | アプリにログインするパスワード | 自分で決める（長めのものを） |
+| `ANTHROPIC_API_KEY` | Claude API のキー | Claude Console でクレジットを買い、API Keys で作る。なくても動くが、AI の代わりに標準のクエストが出る |
 
 D1 のデータベースは、初回のデプロイで自動的に作られます。
 デプロイが終わると `https://main-quest.<あなたのサブドメイン>.workers.dev` で開けます。

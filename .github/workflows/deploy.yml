@@ -4,6 +4,7 @@
 #   CLOUDFLARE_API_TOKEN   … Cloudflare の API トークン（「Edit Cloudflare Workers」テンプレート＋ D1 の編集権限）
 #   CLOUDFLARE_ACCOUNT_ID  … Cloudflare のアカウント ID
 #   APP_PASSWORD           … アプリにログインするときのパスワード
+#   ANTHROPIC_API_KEY      … Claude API のキー（なければ AI の代わりに標準のクエストが出る）
 name: Deploy
 
 on:
@@ -55,3 +56,13 @@ jobs:
         env:
           APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
         run: printf '%s' "$APP_PASSWORD" | npx wrangler secret put APP_PASSWORD
+      - name: Claude API のキーを設定する（登録されていれば）
+        working-directory: app
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -n "$ANTHROPIC_API_KEY" ]; then
+            printf '%s' "$ANTHROPIC_API_KEY" | npx wrangler secret put ANTHROPIC_API_KEY
+          else
+            echo "::warning::ANTHROPIC_API_KEY が未登録です。AI の代わりに標準のクエストが出ます。"
+          fi

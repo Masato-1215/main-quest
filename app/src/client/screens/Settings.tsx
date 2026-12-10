@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, ApiError } from "../api";
 import { Window } from "../Window";
 import { Habits } from "./Habits";
@@ -13,6 +13,11 @@ export function Settings({ onLogout }: { onLogout: () => void }) {
   const [text, setText] = useState("");
   const [lines, setLines] = useState<{ text: string; warn?: boolean }[]>([]);
   const [busy, setBusy] = useState(false);
+  const [usage, setUsage] = useState<{ costJpy: number; calls: number; limitJpy: number; month: string } | null>(null);
+
+  useEffect(() => {
+    api<{ costJpy: number; calls: number; limitJpy: number; month: string }>("/usage").then(setUsage).catch(() => {});
+  }, []);
 
   async function readFile(file: File | undefined) {
     if (file) setText(await file.text());
@@ -100,6 +105,14 @@ export function Settings({ onLogout }: { onLogout: () => void }) {
           </p>
         ))}
       </Window>
+      {usage && (
+        <Window title="AIの費用">
+          <p className="system-line">
+            {usage.month}：推定 <b className="num">{usage.costJpy}</b> 円 / {usage.limitJpy} 円（{usage.calls} 回）
+          </p>
+          <p className="system-line muted">1ドル＝155円で計算した目安です。</p>
+        </Window>
+      )}
       <Window title="アカウント">
         <button type="button" onClick={logout}>
           ログアウト

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
 import { Calendar } from "./screens/Calendar";
 import { Goals } from "./screens/Goals";
+import { Quests } from "./screens/Quests";
 import { Settings } from "./screens/Settings";
 import { Window } from "./Window";
 
@@ -36,7 +37,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
   return (
     <>
       <main className="screen with-tabs">
-        {tab === "quest" && <Home />}
+        {tab === "quest" && <Quests />}
         {tab === "calendar" && <Calendar />}
         {tab === "goals" && <Goals />}
         {tab === "settings" && <Settings onLogout={onLogout} />}
@@ -92,13 +93,5 @@ function Login({ onDone }: { onDone: (userId: string) => void }) {
         {message && <p className="system-line warn">{message}</p>}
       </Window>
     </main>
-  );
-}
-
-function Home() {
-  return (
-    <Window title="本日のクエスト">
-      <p className="system-line">クエストはまだ届いていません。</p>
-    </Window>
   );
 }
