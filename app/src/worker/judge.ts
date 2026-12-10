@@ -7,6 +7,7 @@
  */
 import {
   applyDay,
+  isTrialDay,
   NEW_PLAYER,
   type PlayerState,
   type Quest,
@@ -44,7 +45,20 @@ export async function settle(db: D1Database, userId: string, today: string): Pro
   if (days.length === 0) return 0;
 
   let { state } = await playerState(db, userId);
+  const user = await db.prepare("SELECT start_date FROM users WHERE id = ?").bind(userId).first<{ start_date: string | null }>();
   for (const { date } of days) {
+    // 試運転の日は、締め切りだけをして、状態は前の日のまま。罰も積まない
+    if (isTrialDay(date, user?.start_date ?? null)) {
+      await db
+        .prepare(
+          `UPDATE quest_days SET judged_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), trial = 1, xp_delta = 0,
+             xp_after = ?, stats_after_json = ?, penalty_next = 0, result_json = '{"trial":true}'
+           WHERE user_id = ? AND date = ? AND judged_at IS NULL`,
+        )
+        .bind(state.xp, JSON.stringify(state.stats), userId, date)
+        .run();
+      continue;
+    }
     const [questRows, reportRows] = await db.batch([
       db.prepare("SELECT id, kind, target, stats_json FROM quests WHERE user_id = ? AND date = ?").bind(userId, date),
       db.prepare("SELECT quest_id, actual FROM reports WHERE user_id = ? AND date = ?").bind(userId, date),
@@ -98,7 +112,7 @@ export async function lastJudgement(db: D1Database, userId: string, before: stri
   const row = await db
     .prepare(
       `SELECT date, cleared, ratio, xp_delta, penalty_next, result_json FROM quest_days
-       WHERE user_id = ? AND judged_at IS NOT NULL AND date < ? ORDER BY date DESC LIMIT 1`,
+       WHERE user_id = ? AND judged_at IS NOT NULL AND trial = 0 AND date < ? ORDER BY date DESC LIMIT 1`,
     )
     .bind(userId, before)
     .first<{ date: string; cleared: number; ratio: number; xp_delta: number; penalty_next: number; result_json: string }>();

@@ -205,3 +205,13 @@ export function levelOf(xp: number): number {
 export function xpForLevel(level: number): number {
   return (RULES.levelStep * (level - 1) * level) / 2;
 }
+
+// ---- 試運転 ----
+
+/**
+ * 試運転の日か。本格開始の日（startDate）より前の日は、判定しても
+ * 経験値・能力値・罰クエスト・軸の進み具合に何も残さない。startDate がなければ試運転はない
+ */
+export function isTrialDay(date: LocalDate, startDate: LocalDate | null): boolean {
+  return startDate !== null && date < startDate;
+}

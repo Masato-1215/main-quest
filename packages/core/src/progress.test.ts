@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyDay,
   dayXp,
+  isTrialDay,
   judgeDay,
   levelOf,
   NEW_PLAYER,
@@ -161,5 +162,13 @@ describe("levelOf", () => {
     expect([0, 100, 300, 600].map(levelOf)).toEqual([1, 2, 3, 4]);
     expect([99, 299, 599].map(levelOf)).toEqual([1, 2, 3]);
     expect(xpForLevel(10)).toBe(4500);
+  });
+});
+
+describe("isTrialDay", () => {
+  it("本格開始の日より前だけが試運転", () => {
+    expect(isTrialDay("2026-12-10", "2026-12-11")).toBe(true);
+    expect(isTrialDay("2026-12-11", "2026-12-11")).toBe(false);
+    expect(isTrialDay("2026-12-10", null)).toBe(false);
   });
 });

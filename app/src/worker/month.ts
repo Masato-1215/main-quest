@@ -7,7 +7,7 @@
  *    - AI が使えなければ、四半期の目標から決まった形の目標を作る
  * 3. 今月の目標を保存し、作業日を割り振り直す
  */
-import { fallbackMonthPlan, firstDayOf, monthOf, monthReview, parseMonthlyPlan, prevMonth, type MonthlyPlan, type MonthReview } from "@main-quest/core";
+import { fallbackMonthPlan, firstDayOf, isTrialDay, monthOf, monthReview, parseMonthlyPlan, prevMonth, type MonthlyPlan, type MonthReview } from "@main-quest/core";
 import { callStructured, monthCostJpy } from "./ai/client";
 import { MONTH_SYSTEM, MonthOutput, monthUserPrompt } from "./ai/monthPrompt";
 import { budgetState, JPY_PER_USD, MODELS } from "./ai/pricing";
@@ -93,7 +93,9 @@ async function buildMonth(env: Env, userId: string, month: string, today: string
   const imported = (c.month_goals ?? 0) > 0;
 
   type DayRow = { date: string; axis: string | null; goal_ratio: number | null; cleared: number | null; xp_delta: number | null };
-  const dayRows = (lastDays?.results ?? []) as DayRow[];
+  const user = await db.prepare("SELECT start_date FROM users WHERE id = ?").bind(userId).first<{ start_date: string | null }>();
+  // 試運転の日は振り返りに数えない
+  const dayRows = ((lastDays?.results ?? []) as DayRow[]).filter((d) => !isTrialDay(d.date, user?.start_date ?? null));
   const hasHistory = dayRows.some((d) => d.cleared !== null);
   const { quotas } = await readMonth(db, userId, last);
   const numbers = hasHistory

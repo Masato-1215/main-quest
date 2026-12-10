@@ -4,7 +4,7 @@
  * - GET /status  … レベル・経験値・能力値と、最近の判定
  * - GET /balance … 今月の軸ごとの進み具合（どの軸が予定より遅れているか）
  */
-import { axisBalance, levelOf, monthOf, STAT_KEYS, STATS, xpForLevel } from "@main-quest/core";
+import { axisBalance, isTrialDay, levelOf, monthOf, STAT_KEYS, STATS, xpForLevel } from "@main-quest/core";
 import { Hono } from "hono";
 import { readMonth } from "./calendar";
 import type { AppBindings } from "./env";
@@ -21,7 +21,7 @@ statusRoutes.get("/status", async (c) => {
   const { results: history } = await db
     .prepare(
       `SELECT date, cleared, ratio, xp_delta, penalty_next FROM quest_days
-       WHERE user_id = ? AND judged_at IS NOT NULL ORDER BY date DESC LIMIT 14`,
+       WHERE user_id = ? AND judged_at IS NOT NULL AND trial = 0 ORDER BY date DESC LIMIT 14`,
     )
     .bind(userId)
     .all<{ date: string; cleared: number; ratio: number; xp_delta: number; penalty_next: number }>();
@@ -46,18 +46,23 @@ statusRoutes.get("/balance", async (c) => {
   const db = c.env.DB;
   const today = await todayFor(db, userId, c.env.TIME_ZONE);
   const month = monthOf(today);
-  const [{ days, quotas }, judged] = await Promise.all([
+  const [{ days, quotas }, judged, user] = await Promise.all([
     readMonth(db, userId, month),
     db
       .prepare("SELECT date, goal_ratio FROM quest_days WHERE user_id = ? AND date LIKE ? AND judged_at IS NOT NULL")
       .bind(userId, `${month}-%`)
       .all<{ date: string; goal_ratio: number | null }>(),
+    db.prepare("SELECT start_date FROM users WHERE id = ?").bind(userId).first<{ start_date: string | null }>(),
   ]);
+  const start = user?.start_date ?? null;
   const ratios = new Map(judged.results.map((r) => [r.date, r.goal_ratio]));
   const axes = axisBalance({
     quotas,
     today,
-    days: days.map((d) => ({ date: d.date, axis: d.axis, goalRatio: ratios.get(d.date) ?? null })),
+    // 試運転の日は数えない
+    days: days
+      .filter((d) => !isTrialDay(d.date, start))
+      .map((d) => ({ date: d.date, axis: d.axis, goalRatio: ratios.get(d.date) ?? null })),
   });
   return c.json({ month, today, axes });
 });
