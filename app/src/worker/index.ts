@@ -8,6 +8,7 @@
 import { Hono } from "hono";
 import { authRoutes, requireLogin } from "./auth";
 import type { AppBindings, Env } from "./env";
+import { goalRoutes } from "./goals";
 
 const app = new Hono<AppBindings>().basePath("/api");
 
@@ -19,6 +20,7 @@ app.use("*", async (c, next) => {
 });
 
 app.get("/me", (c) => c.json({ userId: c.get("userId") }));
+app.route("/", goalRoutes);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 

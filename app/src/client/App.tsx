@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
+import { Goals } from "./screens/Goals";
+import { Settings } from "./screens/Settings";
 import { Window } from "./Window";
 
 type State = { kind: "loading" } | { kind: "login" } | { kind: "ready"; userId: string };
@@ -17,7 +19,34 @@ export function App() {
   if (state.kind === "login") {
     return <Login onDone={(userId) => setState({ kind: "ready", userId })} />;
   }
-  return <Home />;
+  return <Main onLogout={() => setState({ kind: "login" })} />;
+}
+
+type Tab = "quest" | "goals" | "settings";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "quest", label: "クエスト" },
+  { id: "goals", label: "目標" },
+  { id: "settings", label: "設定" },
+];
+
+function Main({ onLogout }: { onLogout: () => void }) {
+  const [tab, setTab] = useState<Tab>("quest");
+  return (
+    <>
+      <main className="screen with-tabs">
+        {tab === "quest" && <Home />}
+        {tab === "goals" && <Goals />}
+        {tab === "settings" && <Settings onLogout={onLogout} />}
+      </main>
+      <nav className="tabs">
+        {TABS.map((t) => (
+          <button key={t.id} type="button" className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)}>
+            {t.label}
+          </button>
+        ))}
+      </nav>
+    </>
+  );
 }
 
 function Login({ onDone }: { onDone: (userId: string) => void }) {
@@ -65,10 +94,8 @@ function Login({ onDone }: { onDone: (userId: string) => void }) {
 
 function Home() {
   return (
-    <main className="screen">
-      <Window title="本日のクエスト">
-        <p className="system-line">クエストはまだ届いていません。</p>
-      </Window>
-    </main>
+    <Window title="本日のクエスト">
+      <p className="system-line">クエストはまだ届いていません。</p>
+    </Window>
   );
 }
