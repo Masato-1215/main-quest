@@ -1,34 +1,57 @@
-# main に push されたら、site/ をそのまま GitHub Pages に公開する（作り直し中の案内ページ）。
-name: Deploy to GitHub Pages
+# main に入ったら、Cloudflare に自動でデプロイする。
+#
+# 事前に GitHub の Settings → Secrets and variables → Actions に次を登録しておく：
+#   CLOUDFLARE_API_TOKEN   … Cloudflare の API トークン（「Edit Cloudflare Workers」テンプレート＋ D1 の編集権限）
+#   CLOUDFLARE_ACCOUNT_ID  … Cloudflare のアカウント ID
+#   APP_PASSWORD           … アプリにログインするときのパスワード
+name: Deploy
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: deploy
+  cancel-in-progress: false
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
   deploy:
-    needs: build
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Secrets が登録されているか確かめる
+        env:
+          APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+        run: |
+          missing=""
+          [ -z "$CLOUDFLARE_API_TOKEN" ] && missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -z "$CLOUDFLARE_ACCOUNT_ID" ] && missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          [ -z "$APP_PASSWORD" ] && missing="$missing APP_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::GitHub の Secrets が足りません:$missing（README の「デプロイの準備」を見てください）"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: 本番の D1 を用意する
+        run: node scripts/ensure-d1.mjs
+      - name: DB の変更（migrations）を本番に当てる
+        working-directory: app
+        run: npx wrangler d1 migrations apply DB --remote
+      - run: npm run build
+      - name: デプロイする
+        working-directory: app
+        run: npx wrangler deploy
+      - name: ログイン用のパスワードを設定する
+        working-directory: app
+        env:
+          APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+        run: printf '%s' "$APP_PASSWORD" | npx wrangler secret put APP_PASSWORD
