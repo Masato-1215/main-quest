@@ -1,0 +1,107 @@
+/*
+ * 見た目の方針：暗い背景に、青白く光る半透明のウィンドウ。
+ * 項目は少なく、目標と数字だけ。色と光り方はここの変数でまとめて調整する。
+ */
+:root {
+  --bg: #04060b;
+  --glow: #7fd4ff;
+  --glow-soft: rgba(127, 212, 255, 0.35);
+  --panel: rgba(16, 32, 52, 0.55);
+  --text: #dff3ff;
+  --muted: #7d9bb3;
+  --warn: #ff7a7a;
+  color-scheme: dark;
+  font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(60, 140, 200, 0.18), transparent 60%),
+    var(--bg);
+}
+
+.screen {
+  min-height: 100dvh;
+  padding: calc(env(safe-area-inset-top) + 24px) 16px calc(env(safe-area-inset-bottom) + 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.window {
+  background: var(--panel);
+  border: 1px solid var(--glow-soft);
+  border-radius: 6px;
+  box-shadow:
+    0 0 12px var(--glow-soft),
+    inset 0 0 18px rgba(127, 212, 255, 0.08);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.window-title {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--glow-soft);
+  font-size: 0.8rem;
+  letter-spacing: 0.25em;
+  color: var(--glow);
+  text-shadow: 0 0 8px var(--glow-soft);
+}
+
+.window-body {
+  padding: 16px 14px;
+}
+
+.system-line {
+  margin: 0 0 12px;
+  line-height: 1.6;
+}
+.system-line:last-child {
+  margin-bottom: 0;
+}
+.system-line.warn {
+  color: var(--warn);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+input,
+button {
+  font: inherit;
+  color: var(--text);
+  background: rgba(4, 10, 18, 0.7);
+  border: 1px solid var(--glow-soft);
+  border-radius: 4px;
+  padding: 12px;
+}
+
+input:focus {
+  outline: none;
+  border-color: var(--glow);
+  box-shadow: 0 0 8px var(--glow-soft);
+}
+
+button {
+  color: var(--glow);
+  letter-spacing: 0.2em;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
