@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fallbackQuests, normalizeQuests, type QuestDraft, fallbackMonthPlan } from "./fallback";
+import { canRedoQuests, fallbackMonthPlan, fallbackQuests, normalizeQuests, type QuestDraft } from "./fallback";
 
 describe("fallbackQuests", () => {
   it("作業日は目標クエスト＋習慣、罰の数だけ罰クエスト", () => {
@@ -70,5 +70,18 @@ describe("fallbackMonthPlan", () => {
 
   it("基本の回数がなければ、作家8・個人開発8・本業4", () => {
     expect(fallbackMonthPlan("2027-01", [], []).sessions.map((s) => s.count)).toEqual([8, 8, 4]);
+  });
+});
+
+describe("canRedoQuests", () => {
+  const base = { questCount: 2, source: "fallback" as const, reportCount: 0, judged: false };
+  it("空の日・標準のクエストで報告前の日は作り直せる", () => {
+    expect(canRedoQuests({ ...base, questCount: 0, source: "ai" })).toBe(true);
+    expect(canRedoQuests(base)).toBe(true);
+  });
+  it("AI のクエストがある日・報告した日・判定済みの日は作り直せない", () => {
+    expect(canRedoQuests({ ...base, source: "ai" })).toBe(false);
+    expect(canRedoQuests({ ...base, reportCount: 1 })).toBe(false);
+    expect(canRedoQuests({ ...base, questCount: 0, judged: true })).toBe(false);
   });
 });
