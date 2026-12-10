@@ -95,8 +95,8 @@ describe("nextPenalty（罰クエストの積み上げ）", () => {
     expect(nextPenalty({ day: "2026-12-21", nextDay: "2026-12-22", cleared: true, penaltyToday: 3 })).toBe(0);
   });
 
-  it("上限（5）より増えない", () => {
-    expect(nextPenalty({ day: "2026-12-21", nextDay: "2026-12-22", cleared: false, penaltyToday: 5 })).toBe(5);
+  it("上限はなく、月の中では増え続ける", () => {
+    expect(nextPenalty({ day: "2026-12-29", nextDay: "2026-12-30", cleared: false, penaltyToday: 25 })).toBe(26);
   });
 
   it("月が変わったらリセット", () => {

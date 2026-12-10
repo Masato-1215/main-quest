@@ -126,7 +126,7 @@ function statsOf(quest: Quest): StatKey[] {
 /**
  * 翌日に積む罰クエストの数。
  * - 達成した日の翌日は 0（罰はなくなる）
- * - 未達成なら、その日の罰クエストの数 + 1（雪だるま式に増える。上限あり）
+ * - 未達成なら、その日の罰クエストの数 + 1（雪だるま式に増える。上限は RULES.maxPenaltyQuests（今はなし））
  * - 翌日が別の月なら 0（月が変わったらリセット）
  */
 export function nextPenalty(args: {

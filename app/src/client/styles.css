@@ -407,3 +407,122 @@ button.secondary {
   border-color: var(--glow);
   box-shadow: 0 0 8px var(--glow-soft);
 }
+
+/* タブが5つになったので、詰める */
+.tabs {
+  gap: 4px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.tabs button {
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+/* 判定・ステータス・進み具合 */
+.verdict {
+  border-left: 2px solid var(--glow);
+  padding-left: 10px;
+  margin-bottom: 12px;
+}
+.verdict.failed {
+  border-left-color: var(--warn);
+}
+.verdict .system-line {
+  margin-bottom: 4px;
+}
+.bar {
+  position: relative;
+  height: 6px;
+  background: rgba(127, 212, 255, 0.08);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.bar-scheduled,
+.bar-done {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+}
+.bar-scheduled {
+  background: rgba(127, 212, 255, 0.22);
+}
+.bar-done {
+  background: var(--glow);
+  box-shadow: 0 0 8px var(--glow-soft);
+}
+.balance-list,
+.stat-list,
+.history-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.balance-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 6px;
+  font-size: 0.85rem;
+}
+.balance-head .axis {
+  color: var(--glow);
+}
+.balance-list li.lagging .axis,
+.balance-list li.lagging .balance-num {
+  color: var(--warn);
+}
+.balance-list li.lagging .bar-done {
+  background: var(--warn);
+}
+.level {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+  color: var(--glow);
+  text-shadow: 0 0 10px var(--glow-soft);
+}
+.level-label {
+  letter-spacing: 0.2em;
+  font-size: 0.85rem;
+}
+.level-value {
+  font-size: 2.6rem;
+  line-height: 1;
+}
+.xp-bar {
+  margin-bottom: 10px;
+}
+.stat-list li {
+  display: grid;
+  grid-template-columns: 4.5em 1fr 3em;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+}
+.stat-value {
+  text-align: right;
+  color: var(--glow);
+}
+.history-list {
+  gap: 6px;
+}
+.history-list li {
+  display: grid;
+  grid-template-columns: 3.5em 4em 3em 1fr;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+.history-list li.failed {
+  color: var(--warn);
+}
+.history-list .xp {
+  text-align: right;
+}

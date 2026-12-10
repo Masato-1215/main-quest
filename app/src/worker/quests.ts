@@ -2,7 +2,7 @@
  * 今日のクエストの API。
  *
  * - GET  /quests/today    … 今日のクエスト（まだなければ null）
- * - POST /quests/today    … 今日のクエストを作る（もうあれば、作り直さずにそれを返す）
+ * - POST /quests/today    … 前日までを判定し、今日のクエストを作る（もうあれば、作り直さずにそれを返す）
  *
  * クエストは1日1回だけ作る。利用者は断ったり差し替えたりできない。
  * 毎朝の自動作成と通知は、後の PR で定時実行からこの処理を呼ぶ。
@@ -13,6 +13,7 @@ import { AiUnavailableError, callStructured, monthCostJpy } from "./ai/client";
 import { BUDGET, budgetState, JPY_PER_USD, MODELS } from "./ai/pricing";
 import { QUEST_SYSTEM, QuestOutput, questUserPrompt, type QuestContext } from "./ai/questPrompt";
 import type { AppBindings, Env } from "./env";
+import { lastJudgement, settle } from "./judge";
 import { todayFor } from "./user";
 
 export const questRoutes = new Hono<AppBindings>();
@@ -20,7 +21,7 @@ export const questRoutes = new Hono<AppBindings>();
 questRoutes.get("/quests/today", async (c) => {
   const userId = c.get("userId");
   const today = await todayFor(c.env.DB, userId, c.env.TIME_ZONE);
-  return c.json({ today, day: await loadDay(c.env.DB, userId, today) });
+  return c.json({ today, day: await loadDay(c.env.DB, userId, today), last: await lastJudgement(c.env.DB, userId, today) });
 });
 
 /** 昨日の分（報告の締め切り前なら報告できる） */
@@ -36,8 +37,10 @@ questRoutes.get("/quests/yesterday", async (c) => {
 questRoutes.post("/quests/today", async (c) => {
   const userId = c.get("userId");
   const today = await todayFor(c.env.DB, userId, c.env.TIME_ZONE);
+  // 前日までを判定してから（罰クエストの数が決まる）、今日のクエストを作る
+  await settle(c.env.DB, userId, today);
   const day = (await loadDay(c.env.DB, userId, today)) ?? (await createDay(c.env, userId, today));
-  return c.json({ today, day });
+  return c.json({ today, day, last: await lastJudgement(c.env.DB, userId, today) });
 });
 
 questRoutes.get("/usage", async (c) => {
@@ -102,7 +105,9 @@ export async function createDay(env: Env, userId: string, today: string) {
 async function loadDay(db: D1Database, userId: string, date: string) {
   const [dayRows, questRows] = await db.batch([
     db
-      .prepare("SELECT date, work_axis, penalty_count, message, source FROM quest_days WHERE user_id = ? AND date = ?")
+      .prepare(
+        "SELECT date, work_axis, penalty_count, message, source, judged_at IS NOT NULL AS judged FROM quest_days WHERE user_id = ? AND date = ?",
+      )
       .bind(userId, date),
     db
       .prepare(
@@ -119,7 +124,7 @@ async function loadDay(db: D1Database, userId: string, date: string) {
     ...q,
     stats: JSON.parse(stats_json as string) as StatKey[],
   }));
-  return { ...day, quests };
+  return { ...day, judged: day.judged === 1, quests };
 }
 
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
@@ -132,7 +137,9 @@ async function buildContext(db: D1Database, userId: string, today: string): Prom
   const [work, prevDay, goals, monthly, defaults, doneDays, habits, notes, recent] = await db.batch([
     db.prepare("SELECT axis FROM work_days WHERE user_id = ? AND date = ?").bind(userId, today),
     db
-      .prepare("SELECT penalty_count FROM quest_days WHERE user_id = ? AND date < ? ORDER BY date DESC LIMIT 1")
+      .prepare(
+        "SELECT date, penalty_next FROM quest_days WHERE user_id = ? AND judged_at IS NOT NULL AND date < ? ORDER BY date DESC LIMIT 1",
+      )
       .bind(userId, today),
     db
       .prepare("SELECT level, axis, period, title, measure FROM goals WHERE user_id = ? AND status = 'active' ORDER BY period, axis, sort_order")
@@ -162,14 +169,15 @@ async function buildContext(db: D1Database, userId: string, today: string): Prom
   const quota = (rows(monthly).length ? rows(monthly) : rows(defaults)) as { axis: string; count: number }[];
   const done = new Map(rows(doneDays).map((r) => [r.axis as string, r.n as number]));
 
-  // 罰クエストの数は、判定の PR で前日の結果から決めるようになる。今は前日の数を引き継がない（0）
-  void prevDay;
+  // 罰クエストの数は、最後に判定した日の結果から。月が変わっていたら 0（月が変わったらリセット）
+  const prev = rows(prevDay)[0] as { date: string; penalty_next: number | null } | undefined;
+  const penaltyCount = prev && monthOf(prev.date) === month ? (prev.penalty_next ?? 0) : 0;
 
   return {
     today,
     weekday: WEEKDAYS[new Date(`${today}T00:00:00Z`).getUTCDay()]!,
     workAxis: workRow ? ((workRow.axis as string | null) ?? "予備") : null,
-    penaltyCount: 0,
+    penaltyCount,
     monthGoals: allGoals.filter((g) => g.level === "monthly" && g.period === month),
     monthQuota: quota.map((q) => ({ ...q, done: done.get(q.axis) ?? 0 })),
     quarterGoals: pick("quarterly", quarter),

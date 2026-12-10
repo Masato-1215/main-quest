@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { Window } from "../Window";
+import { Balance } from "./Balance";
 
 interface Goal {
   id: number;
@@ -27,8 +28,8 @@ interface GoalsResponse {
 }
 
 /**
- * 目標の一覧（取り込みの確認用の仮の画面）。
- * 進み具合の表示は後の PR で足す。今は「今月・今の四半期・今年・最終」だけを並べる。
+ * 目標の一覧と、今月の軸ごとの進み具合。
+ * 「今月・今の四半期・今年・最終」を並べ、今月の窓に、どの軸が遅れているかを出す。
  */
 export function Goals() {
   const [data, setData] = useState<GoalsResponse | null>(null);
@@ -52,7 +53,6 @@ export function Goals() {
   const quarter = `${year}-Q${Math.floor(now.getMonth() / 3) + 1}`;
   const pick = (level: Goal["level"], period?: string) =>
     data.goals.filter((g) => g.level === level && (period === undefined || g.period === period));
-  const sessions = data.sessions.filter((s) => s.month === month);
   // 今の期間に目標がなければ（例：12月はロードマップが1月から始まる）、次に来る期間を見せる
   const upcoming = (level: Goal["level"], current: string) =>
     data.goals
@@ -65,11 +65,7 @@ export function Goals() {
   return (
     <>
       <Window title={`今月 ${month}`}>
-        {sessions.length > 0 && (
-          <p className="system-line muted">
-            作業回数：{sessions.map((s) => `${s.axis} ${s.count}`).join(" / ")}
-          </p>
-        )}
+        <Balance />
         <GoalList goals={pick("monthly", month)} />
       </Window>
       <Window title={`四半期 ${shownQuarter}${shownQuarter === quarter ? "" : "（次）"}`}>

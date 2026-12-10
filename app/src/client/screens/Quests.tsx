@@ -19,7 +19,17 @@ interface Day {
   penalty_count: number;
   message: string;
   source: "ai" | "fallback";
+  judged: boolean;
   quests: Quest[];
+}
+interface Last {
+  date: string;
+  cleared: boolean;
+  ratio: number;
+  xpDelta: number;
+  penaltyNext: number;
+  levelBefore: number;
+  levelAfter: number;
 }
 interface Usage {
   costJpy: number;
@@ -40,14 +50,17 @@ export function Quests() {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const [usage, setUsage] = useState<Usage | null>(null);
+  const [last, setLast] = useState<Last | null>(null);
 
   async function reload() {
     const [t, y] = await Promise.all([
-      api<{ day: Day | null }>("/quests/today"),
+      api<{ day: Day | null; last: Last | null }>("/quests/today"),
       api<{ day: Day | null }>("/quests/yesterday"),
     ]);
     setToday(t.day);
-    setYesterday(y.day);
+    setLast(t.last);
+    // 判定が済んだ昨日は、もう報告できないので切り替えを出さない
+    setYesterday(y.day && !y.day.judged && y.day.quests.length > 0 ? y.day : null);
   }
 
   useEffect(() => {
@@ -58,7 +71,9 @@ export function Quests() {
   async function receive() {
     setBusy(true);
     try {
-      setToday((await api<{ day: Day }>("/quests/today", { method: "POST" })).day);
+      await api("/quests/today", { method: "POST" });
+      setWhich("today");
+      await reload();
     } finally {
       setBusy(false);
     }
@@ -86,12 +101,14 @@ export function Quests() {
         {day === null ? (
           <div className="form">
             <p className="system-line">クエストはまだ届いていません。</p>
+            {yesterday && <p className="system-line warn">受け取ると前日が判定され、昨日の報告は締め切られます。</p>}
             <button type="button" onClick={receive} disabled={busy}>
               {busy ? "生成中…" : "受け取る"}
             </button>
           </div>
         ) : (
           <>
+            {which === "today" && last && <Verdict last={last} />}
             <p className="system-line">{day.message}</p>
             <ul className="quest-list">
               {day.quests.map((q) => (
@@ -117,8 +134,22 @@ export function Quests() {
           </>
         )}
       </Window>
-      {day && day.quests.length > 0 && <Report key={day.date} day={day} onSaved={reload} />}
+      {day && !day.judged && day.quests.length > 0 && <Report key={day.date} day={day} onSaved={reload} />}
     </>
+  );
+}
+
+/** 直近の判定の結果（たいてい昨日） */
+function Verdict({ last }: { last: Last }) {
+  const xp = last.xpDelta >= 0 ? `+${last.xpDelta}` : String(last.xpDelta);
+  return (
+    <div className={`verdict ${last.cleared ? "cleared" : "failed"}`}>
+      <p className="system-line">
+        {last.date.slice(5).replace("-", "/")}の判定：{last.cleared ? "達成" : "未達成"}（{Math.round(last.ratio * 100)}%）　経験値 {xp}
+      </p>
+      {last.levelAfter > last.levelBefore && <p className="system-line">レベルが{last.levelAfter}に上がりました。</p>}
+      {last.levelAfter < last.levelBefore && <p className="system-line warn">レベルが{last.levelAfter}に下がりました。</p>}
+    </div>
   );
 }
 
