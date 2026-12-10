@@ -17,7 +17,9 @@ import {
   type GoalRow,
 } from "@main-quest/core";
 import { Hono } from "hono";
+import { reassign } from "./calendar";
 import type { AppBindings } from "./env";
+import { todayFor } from "./user";
 
 export const goalRoutes = new Hono<AppBindings>();
 
@@ -88,6 +90,8 @@ goalRoutes.post("/import/monthly", async (c) => {
         .bind(userId, plan.month, s.axis, s.count),
     ),
   ]);
+  // 回数の配分が変わったので、その月の今日以降の作業日を割り振り直す
+  await reassign(db, userId, plan.month, await todayFor(db, userId, c.env.TIME_ZONE));
 
   return c.json({ month: plan.month, goals: goals.length, sessions: plan.sessions });
 });

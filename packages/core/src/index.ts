@@ -2,3 +2,4 @@
 // 画面・AI・DB を一切読み込まない、純粋な関数だけを置くこと。
 export * from "./date";
 export * from "./roadmap";
+export * from "./workdays";

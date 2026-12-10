@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
+import { Calendar } from "./screens/Calendar";
 import { Goals } from "./screens/Goals";
 import { Settings } from "./screens/Settings";
 import { Window } from "./Window";
@@ -22,9 +23,10 @@ export function App() {
   return <Main onLogout={() => setState({ kind: "login" })} />;
 }
 
-type Tab = "quest" | "goals" | "settings";
+type Tab = "quest" | "calendar" | "goals" | "settings";
 const TABS: { id: Tab; label: string }[] = [
   { id: "quest", label: "クエスト" },
+  { id: "calendar", label: "予定" },
   { id: "goals", label: "目標" },
   { id: "settings", label: "設定" },
 ];
@@ -35,6 +37,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
     <>
       <main className="screen with-tabs">
         {tab === "quest" && <Home />}
+        {tab === "calendar" && <Calendar />}
         {tab === "goals" && <Goals />}
         {tab === "settings" && <Settings onLogout={onLogout} />}
       </main>

@@ -20,47 +20,13 @@ describe("まさとさんのデータ（docs/sample-data）", () => {
     expect([count("final"), count("yearly"), count("quarterly")]).toEqual([4, 40, 16]);
   });
 
-  it("形2：最終ゴールの年は、その軸の年の目印の最後の年（2036）で埋まる", () => {
-    const parsed = parseRoadmap(sample("roadmap.json"));
-    if (!parsed.ok) throw new Error();
-    expect(parsed.value.final_goals.every((g) => g.year === 2036)).toBe(true);
-  });
-
-  it("形2：四半期は 2027-Q1 の形になり、作業回数を持つ（英語は null）", () => {
-    const parsed = parseRoadmap(sample("roadmap.json"));
-    if (!parsed.ok) throw new Error();
-    const q1 = roadmapToGoals(parsed.value).filter((g) => g.level === "quarterly" && g.period === "2027-Q1");
-    expect(q1.map((g) => [g.axis, g.sessions])).toEqual([
-      ["本業", 12],
-      ["個人開発", 24],
-      ["作家", 24],
-      ["英語", null],
-    ]);
-  });
-
-  it("形2：habits の「英語を毎日30分やる」がそのまま習慣になり、本業に紐づく", () => {
+  it("英語は習慣として取り出され、本業に紐づく", () => {
     const parsed = parseRoadmap(sample("roadmap.json"));
     if (!parsed.ok) throw new Error();
     const habits = habitsFromRoadmap(parsed.value);
     expect(habits).toHaveLength(1);
-    expect(habits[0]).toMatchObject({
-      axis: "英語",
-      name: "英語を毎日30分やる",
-      supportsAxis: "本業",
-      goalText: "英語が第二言語として使える",
-    });
-    expect(habits[0]?.note).toContain("AI英会話");
-  });
-
-  it("形2：月の基本の作業回数と、メモを読む（数字でない note は読み飛ばす）", () => {
-    const parsed = parseRoadmap(sample("roadmap.json"));
-    if (!parsed.ok) throw new Error();
-    expect(parsed.value.monthly_sessions).toEqual([
-      { axis: "作家", count: 8 },
-      { axis: "個人開発", count: 8 },
-      { axis: "本業", count: 4 },
-    ]);
-    expect(parsed.value.notes).toHaveLength(4);
+    expect(habits[0]).toMatchObject({ axis: "英語", name: "英語", supportsAxis: "本業" });
+    expect(habits[0]?.goalText).toContain("C1");
   });
 
   it("monthly-2026-12.json を読める", () => {
@@ -74,6 +40,67 @@ describe("まさとさんのデータ（docs/sample-data）", () => {
     const goals = monthlyPlanToGoals(parsed.value);
     expect(goals).toHaveLength(4);
     expect(goals.every((g) => g.level === "monthly" && g.period === "2026-12")).toBe(true);
+  });
+});
+
+describe("形2（軸ごとにまとまった形）", () => {
+  const byAxis = {
+    final_goals: [
+      { axis: "作家", goal: "出版する" },
+      { axis: "英語", goal: "C1" },
+    ],
+    habits: [{ axis: "英語", name: "英語を毎日30分やる", note: "AI英会話と英単語" }],
+    axes: [
+      {
+        axis: "作家",
+        yearly: [
+          { year: 2027, age: 21, goal: "短編を書く", done_when: "投稿した" },
+          { year: 2036, age: 30, goal: "出版する", done_when: "出版された" },
+        ],
+        quarterly: [{ year: 2027, quarter: 1, goal: "題材", done_when: "メモ", sessions: 24 }],
+      },
+      {
+        axis: "英語",
+        yearly: [{ year: 2036, goal: "C1", done_when: "判定" }],
+        quarterly: [{ year: 2027, quarter: 1, goal: "毎日30分", done_when: "8割", sessions: null }],
+      },
+    ],
+    monthly_sessions: { 作家: 8, 本業: 4, note: "月20回" },
+    notes: ["12月は準備期間"],
+  };
+
+  it("読める。四半期は 2027-Q1 の形になり、作業回数を持つ（英語は null）", () => {
+    const parsed = parseRoadmap(byAxis);
+    if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
+    const q1 = roadmapToGoals(parsed.value).filter((g) => g.level === "quarterly");
+    expect(q1.map((g) => [g.axis, g.period, g.sessions])).toEqual([
+      ["作家", "2027-Q1", 24],
+      ["英語", "2027-Q1", null],
+    ]);
+  });
+
+  it("最終ゴールの年は、その軸の年の目印の最後の年で埋まる", () => {
+    const parsed = parseRoadmap(byAxis);
+    if (!parsed.ok) throw new Error();
+    expect(parsed.value.final_goals.map((g) => g.year)).toEqual([2036, 2036]);
+  });
+
+  it("habits はそのまま習慣になり、英語は本業に紐づく", () => {
+    const parsed = parseRoadmap(byAxis);
+    if (!parsed.ok) throw new Error();
+    expect(habitsFromRoadmap(parsed.value)).toEqual([
+      { axis: "英語", name: "英語を毎日30分やる", note: "AI英会話と英単語", goalText: "C1", supportsAxis: "本業" },
+    ]);
+  });
+
+  it("月の基本の作業回数とメモを読む（数字でない note は読み飛ばす）", () => {
+    const parsed = parseRoadmap(byAxis);
+    if (!parsed.ok) throw new Error();
+    expect(parsed.value.monthly_sessions).toEqual([
+      { axis: "作家", count: 8 },
+      { axis: "本業", count: 4 },
+    ]);
+    expect(parsed.value.notes).toEqual(["12月は準備期間"]);
   });
 });
 
