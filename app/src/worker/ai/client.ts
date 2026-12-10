@@ -2,7 +2,7 @@
  * Claude API を呼ぶ入り口。
  * - 出力は JSON スキーマ（zod）で受け取り、SDK が検証してから返す
  * - 呼ぶたびに利用量を ai_usage 表に記録する
- * - 安全のための判定で断られたときは、API 側で別のモデルに切り替えて続ける（fallbacks: "default"）
+ * - Sonnet が安全のための判定で断ったときは、API 側で別のモデルに切り替えて続ける（fallbacks: "default"）
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
@@ -27,11 +27,14 @@ export async function callStructured<T extends z.ZodType>(args: {
   if (!args.env.ANTHROPIC_API_KEY) throw new AiUnavailableError("ANTHROPIC_API_KEY が設定されていません。");
   const client = new Anthropic({ apiKey: args.env.ANTHROPIC_API_KEY });
 
+  // Sonnet は断られたときに API 側で別モデルに切り替える。Haiku 5.5 にはこの仕組みがない
+  const fallback = args.model.startsWith("claude-sonnet")
+    ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }
+    : {};
   const response = await client.beta.messages.parse({
     model: args.model,
     max_tokens: args.maxTokens ?? 16000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
+    ...fallback,
     output_config: { effort: args.effort, format: betaZodOutputFormat(args.schema) },
     system: args.system,
     messages: [{ role: "user", content: args.user }],
