@@ -16,6 +16,7 @@ import { reportRoutes } from "./reports";
 import { runMornings } from "./morning";
 import { pushRoutes } from "./push/routes";
 import { statusRoutes } from "./status";
+import { understandingRoutes } from "./understanding";
 
 const app = new Hono<AppBindings>().basePath("/api");
 
@@ -34,6 +35,7 @@ app.route("/", questRoutes);
 app.route("/", reportRoutes);
 app.route("/", statusRoutes);
 app.route("/", pushRoutes);
+app.route("/", understandingRoutes);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 

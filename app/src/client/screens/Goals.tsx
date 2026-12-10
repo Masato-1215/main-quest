@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { Window } from "../Window";
 import { Balance } from "./Balance";
+import { Understanding } from "./Understanding";
 
 interface Goal {
   id: number;
@@ -84,6 +85,7 @@ export function Goals() {
       <Window title="最終ゴール">
         <GoalList goals={pick("final")} />
       </Window>
+      <Understanding />
       {data.habits.length > 0 && (
         <Window title="習慣">
           <ul className="goal-list">

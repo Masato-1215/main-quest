@@ -57,6 +57,8 @@ export interface QuestContext {
   finalGoals: { axis: string; title: string }[];
   habits: { name: string; axis: string | null; note: string | null; goal: string | null }[];
   notes: string[];
+  /** 利用者が対話で直した「AI の理解」。必ず従う */
+  understandings: string[];
   recent: { date: string; title: string; target: number; unit: string }[];
 }
 
@@ -81,6 +83,9 @@ export function questUserPrompt(c: QuestContext): string {
     ["# 習慣", ...list(c.habits, (h) => `${h.name}${h.axis ? `（${h.axis}）` : ""}${h.goal ? ` ゴール：${h.goal}` : ""}${h.note ? ` メモ：${h.note}` : ""}`)].join("\n"),
   );
   if (c.notes.length) lines.push(["# ロードマップのメモ", ...c.notes.map((n) => `- ${n}`)].join("\n"));
+  if (c.understandings.length) {
+    lines.push(["# 利用者が直した理解（必ず従う）", ...c.understandings.map((n) => `- ${n}`)].join("\n"));
+  }
   lines.push(["# 最近のクエスト（新しい順）", ...list(c.recent, (q) => `${q.date} ${q.title}（${q.target}${q.unit}）`)].join("\n"));
   return lines.join("\n\n");
 }
