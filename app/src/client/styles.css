@@ -603,3 +603,14 @@ dl.rules {
 .rules dd {
   margin: 0 0 4px;
 }
+
+/* 設定の一番下に畳んで置く情報 */
+.hidden-info {
+  margin-top: 24px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.hidden-info summary {
+  cursor: pointer;
+  margin-bottom: 8px;
+}
