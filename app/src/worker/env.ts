@@ -10,6 +10,8 @@ export interface Env {
   OWNER_USER_ID: string;
   /** 利用者の地域（日付の切り替わりに使う） */
   TIME_ZONE: string;
+  /** このアプリの URL。通知の送り主として、通知のサーバーに伝える（VAPID の sub） */
+  APP_ORIGIN: string;
 }
 
 /** ログインが確認できたあと、各処理で使える値 */

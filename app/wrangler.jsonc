@@ -21,7 +21,10 @@
   ],
   "vars": {
     "OWNER_USER_ID": "owner",
-    "TIME_ZONE": "Asia/Tokyo"
+    "TIME_ZONE": "Asia/Tokyo",
+    "APP_ORIGIN": "https://main-quest.quest0.workers.dev"
   },
+  // 15分ごとに起きて、毎朝の時刻を過ぎた利用者の判定・クエスト作成・通知をする
+  "triggers": { "crons": ["*/15 * * * *"] },
   "observability": { "enabled": true }
 }

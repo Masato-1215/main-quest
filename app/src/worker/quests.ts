@@ -102,7 +102,7 @@ export async function createDay(env: Env, userId: string, today: string) {
   return loadDay(db, userId, today);
 }
 
-async function loadDay(db: D1Database, userId: string, date: string) {
+export async function loadDay(db: D1Database, userId: string, date: string) {
   const [dayRows, questRows] = await db.batch([
     db
       .prepare(

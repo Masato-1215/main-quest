@@ -13,6 +13,8 @@ import { goalRoutes } from "./goals";
 import { habitRoutes } from "./habits";
 import { questRoutes } from "./quests";
 import { reportRoutes } from "./reports";
+import { runMornings } from "./morning";
+import { pushRoutes } from "./push/routes";
 import { statusRoutes } from "./status";
 
 const app = new Hono<AppBindings>().basePath("/api");
@@ -31,12 +33,14 @@ app.route("/", calendarRoutes);
 app.route("/", questRoutes);
 app.route("/", reportRoutes);
 app.route("/", statusRoutes);
+app.route("/", pushRoutes);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 
 export default {
   fetch: app.fetch,
-  async scheduled(_controller: ScheduledController, _env: Env, _ctx: ExecutionContext) {
-    // 毎朝の判定・クエスト作成・通知は、後のプルリクエストでここに足す。
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    // 15分ごと。毎朝の時刻を過ぎた利用者の、判定・クエスト作成・通知
+    ctx.waitUntil(runMornings(env));
   },
 } satisfies ExportedHandler<Env>;
