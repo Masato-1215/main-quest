@@ -1,0 +1,171 @@
+/**
+ * 今日のクエストの API。
+ *
+ * - GET  /quests/today    … 今日のクエスト（まだなければ null）
+ * - POST /quests/today    … 今日のクエストを作る（もうあれば、作り直さずにそれを返す）
+ *
+ * クエストは1日1回だけ作る。利用者は断ったり差し替えたりできない。
+ * 毎朝の自動作成と通知は、後の PR で定時実行からこの処理を呼ぶ。
+ */
+import { fallbackQuests, monthOf, normalizeQuests, type QuestDraft, type StatKey } from "@main-quest/core";
+import { Hono } from "hono";
+import { AiUnavailableError, callStructured, monthCostJpy } from "./ai/client";
+import { BUDGET, budgetState, JPY_PER_USD, MODELS } from "./ai/pricing";
+import { QUEST_SYSTEM, QuestOutput, questUserPrompt, type QuestContext } from "./ai/questPrompt";
+import type { AppBindings, Env } from "./env";
+import { todayFor } from "./user";
+
+export const questRoutes = new Hono<AppBindings>();
+
+questRoutes.get("/quests/today", async (c) => {
+  const userId = c.get("userId");
+  const today = await todayFor(c.env.DB, userId, c.env.TIME_ZONE);
+  return c.json({ today, day: await loadDay(c.env.DB, userId, today) });
+});
+
+questRoutes.post("/quests/today", async (c) => {
+  const userId = c.get("userId");
+  const today = await todayFor(c.env.DB, userId, c.env.TIME_ZONE);
+  const day = (await loadDay(c.env.DB, userId, today)) ?? (await createDay(c.env, userId, today));
+  return c.json({ today, day });
+});
+
+questRoutes.get("/usage", async (c) => {
+  const userId = c.get("userId");
+  const month = monthOf(await todayFor(c.env.DB, userId, c.env.TIME_ZONE));
+  const cost = await monthCostJpy(c.env.DB, userId, month, JPY_PER_USD);
+  return c.json({ month, costJpy: cost.jpy, calls: cost.calls, ...BUDGET, state: budgetState(cost.jpy) });
+});
+
+/** 今日のクエストを作って保存する。AI が使えなければ、決まった形のクエストにする */
+export async function createDay(env: Env, userId: string, today: string) {
+  const ctx = await buildContext(env.DB, userId, today);
+  let source: "ai" | "fallback" = "ai";
+  let message = "本日のクエストが届きました。";
+  let drafts: QuestDraft[];
+
+  try {
+    const cost = await monthCostJpy(env.DB, userId, monthOf(today), JPY_PER_USD);
+    if (budgetState(cost.jpy) === "over") throw new AiUnavailableError("今月の予算の上限に達しています。");
+    const out = await callStructured({
+      env,
+      userId,
+      month: monthOf(today),
+      purpose: "quest",
+      model: MODELS.think,
+      effort: "medium",
+      system: QUEST_SYSTEM,
+      user: questUserPrompt(ctx),
+      schema: QuestOutput,
+    });
+    drafts = normalizeQuests(out.quests as QuestDraft[], ctx);
+    message = out.message;
+    if (drafts.length === 0) throw new AiUnavailableError("AI のクエストが空でした。");
+  } catch (err) {
+    console.error("quest generation fell back:", err);
+    source = "fallback";
+    drafts = fallbackQuests({ workAxis: ctx.workAxis, habits: ctx.habits, penaltyCount: ctx.penaltyCount });
+    message =
+      ctx.penaltyCount > 0
+        ? "前日のクエストは未達成です。ペナルティを適用します。"
+        : "本日のクエストが届きました。";
+  }
+
+  const db = env.DB;
+  await db.batch([
+    db
+      .prepare(
+        "INSERT INTO quest_days (user_id, date, work_axis, penalty_count, message, source) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, date) DO NOTHING",
+      )
+      .bind(userId, today, ctx.workAxis, ctx.penaltyCount, message, source),
+    ...drafts.map((q, i) =>
+      db
+        .prepare(
+          "INSERT INTO quests (user_id, date, kind, axis, title, target, unit, reason, stats_json, sort_order) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM quests WHERE user_id = ? AND date = ? AND sort_order = ?)",
+        )
+        .bind(userId, today, q.kind, q.axis, q.title, q.target, q.unit, q.reason, JSON.stringify(q.stats), i, userId, today, i),
+    ),
+  ]);
+  return loadDay(db, userId, today);
+}
+
+async function loadDay(db: D1Database, userId: string, date: string) {
+  const [dayRows, questRows] = await db.batch([
+    db
+      .prepare("SELECT date, work_axis, penalty_count, message, source FROM quest_days WHERE user_id = ? AND date = ?")
+      .bind(userId, date),
+    db
+      .prepare(
+        "SELECT id, kind, axis, title, target, unit, reason, stats_json FROM quests WHERE user_id = ? AND date = ? ORDER BY sort_order",
+      )
+      .bind(userId, date),
+  ]);
+  const day = dayRows?.results[0] as Record<string, unknown> | undefined;
+  if (!day) return null;
+  const quests = ((questRows?.results ?? []) as Record<string, unknown>[]).map(({ stats_json, ...q }) => ({
+    ...q,
+    stats: JSON.parse(stats_json as string) as StatKey[],
+  }));
+  return { ...day, quests };
+}
+
+const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+
+async function buildContext(db: D1Database, userId: string, today: string): Promise<QuestContext> {
+  const month = monthOf(today);
+  const year = today.slice(0, 4);
+  const quarter = `${year}-Q${Math.floor((Number(today.slice(5, 7)) - 1) / 3) + 1}`;
+
+  const [work, prevDay, goals, monthly, defaults, doneDays, habits, notes, recent] = await db.batch([
+    db.prepare("SELECT axis FROM work_days WHERE user_id = ? AND date = ?").bind(userId, today),
+    db
+      .prepare("SELECT penalty_count FROM quest_days WHERE user_id = ? AND date < ? ORDER BY date DESC LIMIT 1")
+      .bind(userId, today),
+    db
+      .prepare("SELECT level, axis, period, title, measure FROM goals WHERE user_id = ? AND status = 'active' ORDER BY period, axis, sort_order")
+      .bind(userId),
+    db.prepare("SELECT axis, count FROM monthly_sessions WHERE user_id = ? AND month = ?").bind(userId, month),
+    db.prepare("SELECT axis, count FROM default_sessions WHERE user_id = ?").bind(userId),
+    db
+      .prepare("SELECT axis, COUNT(*) AS n FROM work_days WHERE user_id = ? AND date LIKE ? AND date < ? GROUP BY axis")
+      .bind(userId, `${month}-%`, today),
+    db.prepare("SELECT name, axis, note, goal_text FROM habits WHERE user_id = ? AND active = 1 ORDER BY id").bind(userId),
+    db.prepare("SELECT notes_json FROM roadmap_notes WHERE user_id = ?").bind(userId),
+    db
+      .prepare("SELECT date, title, target, unit FROM quests WHERE user_id = ? AND date < ? ORDER BY date DESC, sort_order LIMIT 30")
+      .bind(userId, today),
+  ]);
+  type Row = Record<string, unknown>;
+  const rows = (r: D1Result | undefined) => (r?.results ?? []) as Row[];
+
+  const workRow = rows(work)[0];
+  const allGoals = rows(goals) as { level: string; axis: string; period: string; title: string; measure: string | null }[];
+  // 今の期間に目標がなければ、次に来る期間を使う（12月はロードマップが1月から始まるため）
+  const pick = (level: string, current: string) => {
+    const periods = allGoals.filter((g) => g.level === level && g.period >= current).map((g) => g.period).sort();
+    const period = periods[0];
+    return allGoals.filter((g) => g.level === level && g.period === period);
+  };
+  const quota = (rows(monthly).length ? rows(monthly) : rows(defaults)) as { axis: string; count: number }[];
+  const done = new Map(rows(doneDays).map((r) => [r.axis as string, r.n as number]));
+
+  // 罰クエストの数は、判定の PR で前日の結果から決めるようになる。今は前日の数を引き継がない（0）
+  void prevDay;
+
+  return {
+    today,
+    weekday: WEEKDAYS[new Date(`${today}T00:00:00Z`).getUTCDay()]!,
+    workAxis: workRow ? ((workRow.axis as string | null) ?? "予備") : null,
+    penaltyCount: 0,
+    monthGoals: allGoals.filter((g) => g.level === "monthly" && g.period === month),
+    monthQuota: quota.map((q) => ({ ...q, done: done.get(q.axis) ?? 0 })),
+    quarterGoals: pick("quarterly", quarter),
+    yearGoals: pick("yearly", year),
+    finalGoals: allGoals.filter((g) => g.level === "final"),
+    habits: (rows(habits) as { name: string; axis: string | null; note: string | null; goal_text: string | null }[]).map(
+      (h) => ({ name: h.name, axis: h.axis, note: h.note, goal: h.goal_text }),
+    ),
+    notes: JSON.parse((rows(notes)[0]?.notes_json as string | undefined) ?? "[]") as string[],
+    recent: rows(recent) as QuestContext["recent"],
+  };
+}

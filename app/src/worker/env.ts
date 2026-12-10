@@ -4,6 +4,8 @@ export interface Env {
   ASSETS: Fetcher;
   /** ログイン用のパスワード。GitHub の Secrets から、デプロイ時に設定される */
   APP_PASSWORD: string;
+  /** Claude API のキー。GitHub の Secrets から、デプロイ時に設定される。ブラウザには出さない */
+  ANTHROPIC_API_KEY?: string;
   /** 12月版の唯一の利用者の ID */
   OWNER_USER_ID: string;
   /** 利用者の地域（日付の切り替わりに使う） */

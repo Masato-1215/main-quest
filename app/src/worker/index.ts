@@ -11,6 +11,7 @@ import type { AppBindings, Env } from "./env";
 import { calendarRoutes } from "./calendar";
 import { goalRoutes } from "./goals";
 import { habitRoutes } from "./habits";
+import { questRoutes } from "./quests";
 
 const app = new Hono<AppBindings>().basePath("/api");
 
@@ -25,6 +26,7 @@ app.get("/me", (c) => c.json({ userId: c.get("userId") }));
 app.route("/", goalRoutes);
 app.route("/", habitRoutes);
 app.route("/", calendarRoutes);
+app.route("/", questRoutes);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 

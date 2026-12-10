@@ -293,3 +293,59 @@ button.link {
   font-size: 0.6rem;
   color: var(--glow);
 }
+
+.quest-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.quest {
+  border: 1px solid rgba(127, 212, 255, 0.18);
+  border-radius: 4px;
+  padding: 12px;
+}
+.quest.penalty {
+  border-color: rgba(255, 122, 122, 0.45);
+}
+.quest .link {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  width: 100%;
+}
+.quest-kind {
+  font-size: 0.7rem;
+  color: var(--glow);
+  padding-top: 3px;
+}
+.quest.penalty .quest-kind {
+  color: var(--warn);
+}
+.quest-title {
+  line-height: 1.5;
+}
+.quest-target {
+  grid-column: 2;
+  font-size: 0.85rem;
+  color: var(--glow);
+}
+.quest-reason {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(127, 212, 255, 0.2);
+  font-size: 0.85rem;
+  color: var(--muted);
+  line-height: 1.6;
+}
+b.num {
+  color: var(--glow);
+  font-weight: normal;
+  font-size: 1.1rem;
+}
+
+.quest-list + .system-line {
+  margin-top: 12px;
+}

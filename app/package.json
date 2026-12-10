@@ -11,10 +11,12 @@
     "db:migrate:local": "wrangler d1 migrations apply DB --local"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.19.0",
     "@main-quest/core": "*",
     "hono": "^5.0.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.72.1",
