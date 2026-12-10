@@ -4,6 +4,7 @@
  * 通知が止まらないように、AI がなくても最低限の数字つきクエストを出せるようにする。
  */
 import type { QuestKind, StatKey } from "./progress";
+import type { MonthlyPlan } from "./roadmap";
 
 export interface QuestDraft {
   kind: QuestKind;
@@ -88,4 +89,37 @@ export function normalizeQuests(
   const missing = Math.max(0, rules.penaltyCount - penalties.length);
   const added = fallbackQuests({ workAxis: null, habits: [], penaltyCount: missing });
   return [...kept.filter((q) => q.kind !== "penalty"), ...penalties, ...added];
+}
+
+// ---- 月の目標 ----
+
+/**
+ * 月初に AI が使えないときの、今月の目標：四半期の目標を、軸ごとに1つ「進める」目標にする。
+ * 作業回数は基本の回数。なければ、時間の使い方のルール（作家8・個人開発8・本業4）。
+ */
+export function fallbackMonthPlan(
+  month: string,
+  quarterGoals: { axis: string; title: string; measure: string | null }[],
+  defaults: { axis: string; count: number }[],
+): MonthlyPlan {
+  const seen = new Set<string>();
+  const goals = quarterGoals
+    .filter((g) => {
+      if (seen.has(g.axis)) return false;
+      seen.add(g.axis);
+      return true;
+    })
+    .map((g) => ({
+      axis: g.axis,
+      goal: `四半期の目標「${g.title}」を進める`,
+      done_when: g.measure ? `月末に「${g.measure}」への進み具合を記録した` : "月末に進み具合を記録した",
+    }));
+  const sessions = defaults.length
+    ? defaults
+    : [
+        { axis: "作家", count: 8 },
+        { axis: "個人開発", count: 8 },
+        { axis: "本業", count: 4 },
+      ];
+  return { month, sessions, goals };
 }

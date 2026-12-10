@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fallbackQuests, normalizeQuests, type QuestDraft } from "./fallback";
+import { fallbackQuests, normalizeQuests, type QuestDraft, fallbackMonthPlan } from "./fallback";
 
 describe("fallbackQuests", () => {
   it("作業日は目標クエスト＋習慣、罰の数だけ罰クエスト", () => {
@@ -47,5 +47,28 @@ describe("normalizeQuests", () => {
     ).toBe(2);
     const added = normalizeQuests([q("habit")], { workAxis: null, penaltyCount: 2 });
     expect(added.map((x) => x.kind)).toEqual(["habit", "penalty", "penalty"]);
+  });
+});
+
+describe("fallbackMonthPlan", () => {
+  it("四半期の目標を軸ごとに1つの月の目標にし、回数は基本の回数を使う", () => {
+    const plan = fallbackMonthPlan(
+      "2027-01",
+      [
+        { axis: "作家", title: "短編の題材を決め、書き始める", measure: "冒頭3枚" },
+        { axis: "作家", title: "2つめ", measure: null },
+        { axis: "本業", title: "基本情報の実力を測る", measure: null },
+      ],
+      [{ axis: "作家", count: 8 }],
+    );
+    expect(plan.goals).toEqual([
+      { axis: "作家", goal: "四半期の目標「短編の題材を決め、書き始める」を進める", done_when: "月末に「冒頭3枚」への進み具合を記録した" },
+      { axis: "本業", goal: "四半期の目標「基本情報の実力を測る」を進める", done_when: "月末に進み具合を記録した" },
+    ]);
+    expect(plan.sessions).toEqual([{ axis: "作家", count: 8 }]);
+  });
+
+  it("基本の回数がなければ、作家8・個人開発8・本業4", () => {
+    expect(fallbackMonthPlan("2027-01", [], []).sessions.map((s) => s.count)).toEqual([8, 8, 4]);
   });
 });

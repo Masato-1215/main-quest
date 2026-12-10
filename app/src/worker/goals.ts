@@ -10,15 +10,18 @@
  */
 import {
   habitsFromRoadmap,
+  monthOf,
   monthlyPlanToGoals,
   parseMonthlyPlan,
   parseRoadmap,
   roadmapToGoals,
   type GoalRow,
+  type MonthlyPlan,
 } from "@main-quest/core";
 import { Hono } from "hono";
 import { reassign } from "./calendar";
 import type { AppBindings } from "./env";
+import { monthPlanOf } from "./month";
 import { todayFor } from "./user";
 
 export const goalRoutes = new Hono<AppBindings>();
@@ -76,8 +79,16 @@ goalRoutes.post("/import/monthly", async (c) => {
   const db = c.env.DB;
   const userId = c.get("userId");
   const plan = parsed.value;
-  const goals = monthlyPlanToGoals(plan);
+  const goals = await saveMonthlyPlan(db, userId, plan, await todayFor(db, userId, c.env.TIME_ZONE));
+  return c.json({ month: plan.month, goals, sessions: plan.sessions });
+});
 
+/**
+ * 月の目標と作業回数を、その月の分だけ入れ直す。取り込みと、月初に AI が作るときの両方で使う。
+ * 回数の配分が変わるので、その月の今日以降の作業日を割り振り直す。入れた目標の数を返す
+ */
+export async function saveMonthlyPlan(db: D1Database, userId: string, plan: MonthlyPlan, today: string) {
+  const goals = monthlyPlanToGoals(plan);
   await db.batch([
     db
       .prepare("DELETE FROM goals WHERE user_id = ? AND level = 'monthly' AND period = ?")
@@ -90,11 +101,9 @@ goalRoutes.post("/import/monthly", async (c) => {
         .bind(userId, plan.month, s.axis, s.count),
     ),
   ]);
-  // 回数の配分が変わったので、その月の今日以降の作業日を割り振り直す
-  await reassign(db, userId, plan.month, await todayFor(db, userId, c.env.TIME_ZONE));
-
-  return c.json({ month: plan.month, goals: goals.length, sessions: plan.sessions });
-});
+  await reassign(db, userId, plan.month, today);
+  return goals.length;
+}
 
 /** 取り込んだ目標を全部返す（進み具合の画面は後の PR。今は取り込みの確認用） */
 goalRoutes.get("/goals", async (c) => {
@@ -112,7 +121,9 @@ goalRoutes.get("/goals", async (c) => {
       .bind(userId),
     db.prepare("SELECT axis, count FROM default_sessions WHERE user_id = ?").bind(userId),
   ]);
+  const today = await todayFor(db, userId, c.env.TIME_ZONE);
   return c.json({
+    plan: await monthPlanOf(db, userId, monthOf(today)),
     goals: goals?.results ?? [],
     sessions: sessions?.results ?? [],
     habits: habits?.results ?? [],
