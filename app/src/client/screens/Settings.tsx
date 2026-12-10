@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "../api";
 import { Window } from "../Window";
 import { Habits } from "./Habits";
+import { Notify } from "./Notify";
 
 /**
- * 設定。習慣の登録、データの取り込み、ログアウト。
+ * 設定。毎朝の通知、習慣の登録、データの取り込み、ログアウト。
  *
  * 取り込みは、ロードマップ JSON と月の目標 JSON のどちらも同じ欄に入れられる。
  * "month" という項目があれば月の目標、なければロードマップとして扱う。
@@ -81,6 +82,7 @@ export function Settings({ onLogout }: { onLogout: () => void }) {
 
   return (
     <>
+      <Notify />
       <Habits />
       <Window title="データ取り込み">
         <div className="form">

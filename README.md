@@ -11,7 +11,8 @@
 | 画面 | React + Vite の PWA（iPhone のホーム画面に追加して使う） |
 | サーバー | Cloudflare Workers + Hono |
 | DB | Cloudflare D1（SQLite） |
-| 定時実行 | Workers の Cron Trigger |
+| 定時実行 | Workers の Cron Trigger（15分ごと。毎朝の時刻を過ぎたら、判定・クエスト作成・通知） |
+| 通知 | Web Push（暗号化と署名は WebCrypto で自前。鍵は最初の利用時に作って D1 に置く） |
 | AI | Claude API（サーバーからだけ呼ぶ） |
 
 ```
