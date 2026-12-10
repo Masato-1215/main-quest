@@ -105,3 +105,84 @@ button:disabled {
   opacity: 0.4;
   cursor: default;
 }
+
+.system-line.muted,
+.muted {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+textarea {
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--text);
+  background: rgba(4, 10, 18, 0.7);
+  border: 1px solid var(--glow-soft);
+  border-radius: 4px;
+  padding: 12px;
+  resize: vertical;
+}
+
+.file-button {
+  text-align: center;
+  color: var(--glow);
+  letter-spacing: 0.2em;
+  border: 1px dashed var(--glow-soft);
+  border-radius: 4px;
+  padding: 12px;
+  cursor: pointer;
+}
+.file-button input {
+  display: none;
+}
+
+.goal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  line-height: 1.5;
+}
+.goal-list .axis {
+  display: inline-block;
+  min-width: 4.5em;
+  margin-right: 8px;
+  font-size: 0.75rem;
+  color: var(--glow);
+}
+
+/* 下のタブ。ホーム画面アプリでは画面の下端（ホームバー）を避ける */
+.screen.with-tabs {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 88px);
+}
+.tabs {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px calc(env(safe-area-inset-bottom) + 10px);
+  background: rgba(4, 6, 11, 0.85);
+  border-top: 1px solid var(--glow-soft);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.tabs button {
+  flex: 1;
+  max-width: 150px;
+  padding: 10px 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.15em;
+  color: var(--muted);
+  border-color: transparent;
+  background: transparent;
+}
+.tabs button.active {
+  color: var(--glow);
+  border-color: var(--glow-soft);
+  box-shadow: 0 0 8px var(--glow-soft);
+}
