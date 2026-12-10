@@ -32,10 +32,6 @@ interface Last {
   levelBefore: number;
   levelAfter: number;
 }
-interface Usage {
-  costJpy: number;
-  state: "ok" | "warn" | "stop_extras" | "over";
-}
 
 const KIND_LABEL = { goal: "目標", habit: "習慣", penalty: "罰" } as const;
 
@@ -50,7 +46,6 @@ export function Quests() {
   const [which, setWhich] = useState<"today" | "yesterday">("today");
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
-  const [usage, setUsage] = useState<Usage | null>(null);
   const [last, setLast] = useState<Last | null>(null);
   const [talk, setTalk] = useState(false);
 
@@ -67,7 +62,6 @@ export function Quests() {
 
   useEffect(() => {
     reload();
-    api<Usage>("/usage").then(setUsage).catch(() => {});
   }, []);
 
   async function receive() {
@@ -86,9 +80,6 @@ export function Quests() {
 
   return (
     <>
-      {usage && usage.state !== "ok" && (
-        <p className="system-line warn">今月のAI費用が{Math.round(usage.costJpy)}円に達しています。</p>
-      )}
       {yesterday && (
         <div className="segmented">
           <button type="button" className={which === "today" ? "active" : ""} onClick={() => setWhich("today")}>
