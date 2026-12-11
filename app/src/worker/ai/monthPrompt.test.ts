@@ -13,12 +13,11 @@ const context = {
   finalGoals: [],
   habits: [],
   notes: [],
-  understandings: ["作家の日は題材決めを先に出す"],
   recent: [],
 };
 
 describe("monthUserPrompt", () => {
-  it("四半期の目標・直した理解・先月の数字とクエストの実績を渡す", () => {
+  it("四半期の目標・先月の数字とクエストの実績を渡す", () => {
     const p = monthUserPrompt({
       month: "2027-01",
       context,
@@ -34,7 +33,6 @@ describe("monthUserPrompt", () => {
       defaultSessions: [{ axis: "作家", count: 8 }],
     });
     expect(p).toContain("短編の題材を決め、書き始める");
-    expect(p).toContain("作家の日は題材決めを先に出す");
     expect(p).toContain("作家：できた 3.5 回 / 目標 5 回");
     expect(p).toContain("判定した日：10日、そのうち全部達成：6日");
     expect(p).toContain("2026-12-21 題材の候補を出す：2 / 3個（メモ：悪役の案）");

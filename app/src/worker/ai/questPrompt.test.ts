@@ -14,7 +14,6 @@ describe("questUserPrompt", () => {
     finalGoals: [{ axis: "作家", title: "出版する" }],
     habits: [{ name: "英語を毎日30分やる", axis: "英語", note: "AI英会話と英単語", goal: null }],
     notes: ["12月は準備期間"],
-    understandings: [] as string[],
     recent: [],
   };
 
@@ -32,12 +31,5 @@ describe("questUserPrompt", () => {
     expect(questUserPrompt({ ...base, workAxis: null })).toContain("作業日ではない");
     expect(questUserPrompt({ ...base, workAxis: "予備" })).toContain("予備日");
     expect(questUserPrompt(base)).toContain("# 四半期の目標\n- なし");
-  });
-
-  it("直した理解があれば「必ず従う」として渡す。なければ項目ごと出さない", () => {
-    expect(questUserPrompt({ ...base, understandings: ["作家の日は題材決めを先に出す"] })).toContain(
-      "# 利用者が直した理解（必ず従う）\n- 作家の日は題材決めを先に出す",
-    );
-    expect(questUserPrompt(base)).not.toContain("利用者が直した理解");
   });
 });
