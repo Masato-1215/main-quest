@@ -1,57 +1,76 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { axisColor } from "../axis";
 
+interface Pace {
+  percent: number;
+  expected: number;
+  remaining: number;
+  daysLeft: number;
+  status: "ahead" | "onTrack" | "behind";
+}
 interface AxisBalance {
   axis: string;
   planned: number;
-  scheduled: number;
-  past: number;
   done: number;
-  behind: number;
-  lagging: boolean;
+  pace: Pace;
+}
+interface HabitRate {
+  axis: string;
+  title: string;
+  done: number;
+  days: number;
+  percent: number;
 }
 
 /**
- * 今月の軸ごとの進み具合。バーは「目標の回数」に対して、
- * 濃い部分 = できた回数、薄い部分 = 予定に入れた回数。予定より1回分以上遅れた軸を知らせる。
+ * 今月の進み具合。軸ごとに、できた回数のバーと％、白い線が「今日までに本来できているはずの位置」。
+ * 下の数字は、月末までの残り日数・目標まであと何回・ペースとの差（＋は先行、−は遅れ）。習慣は実施率。
  */
 export function Balance() {
-  const [axes, setAxes] = useState<AxisBalance[] | null>(null);
+  const [data, setData] = useState<{ axes: AxisBalance[]; habits: HabitRate[] } | null>(null);
   useEffect(() => {
-    api<{ axes: AxisBalance[] }>("/balance").then((r) => setAxes(r.axes)).catch(() => setAxes([]));
+    api<{ axes: AxisBalance[]; habits: HabitRate[] }>("/balance")
+      .then(setData)
+      .catch(() => setData({ axes: [], habits: [] }));
   }, []);
-  if (!axes || axes.length === 0) return null;
+  if (!data || (data.axes.length === 0 && data.habits.length === 0)) return null;
 
-  const lagging = axes.filter((a) => a.lagging).sort((a, b) => b.behind - a.behind);
   return (
-    <div className="balance">
-      {lagging.length > 0 ? (
-        <p className="system-line warn">
-          {lagging.map((a) => `${a.axis}が予定より${a.behind}回遅れています`).join("。")}。
-        </p>
-      ) : (
-        <p className="system-line muted">予定どおり進んでいます。</p>
-      )}
-      <ul className="balance-list">
-        {axes.map((a) => {
-          const max = Math.max(a.planned, a.scheduled, 1);
-          return (
-            <li key={a.axis} className={a.lagging ? "lagging" : ""}>
-              <div className="balance-head">
-                <span className="axis">{a.axis}</span>
-                <span className="balance-num">
-                  {a.done} / {a.planned}回
-                  {a.scheduled < a.planned && <span className="muted">（予定に未割り当て {a.planned - a.scheduled}）</span>}
-                </span>
-              </div>
-              <div className="bar">
-                <div className="bar-scheduled" style={{ width: `${(a.scheduled / max) * 100}%` }} />
-                <div className="bar-done" style={{ width: `${(Math.min(a.done, max) / max) * 100}%` }} />
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+    <ul className="balance-list">
+      {data.axes.map((a) => {
+        const gap = Math.round((a.done - a.pace.expected) * 10) / 10;
+        return (
+          <li key={a.axis} className={a.pace.status} style={{ "--axis": axisColor(a.axis) } as React.CSSProperties}>
+            <div className="balance-head">
+              <span className="axis">{a.axis}</span>
+              <span className="balance-num">
+                <b>{a.pace.percent}%</b> {a.done}/{a.planned}回
+              </span>
+            </div>
+            <div className="bar">
+              <div className="bar-done" style={{ width: `${a.pace.percent}%` }} />
+              {a.planned > 0 && <div className="bar-pace" style={{ left: `${Math.min(100, (a.pace.expected / a.planned) * 100)}%` }} />}
+            </div>
+            <div className="balance-sub">
+              残り{a.pace.daysLeft}日 · あと{a.pace.remaining}回 · ペース {gap >= 0 ? `+${gap}` : `−${-gap}`}
+            </div>
+          </li>
+        );
+      })}
+      {data.habits.map((h) => (
+        <li key={h.axis} style={{ "--axis": axisColor(h.axis) } as React.CSSProperties}>
+          <div className="balance-head">
+            <span className="axis">{h.title}</span>
+            <span className="balance-num">
+              <b>{h.percent}%</b> {h.done}/{h.days}日
+            </span>
+          </div>
+          <div className="bar">
+            <div className="bar-done" style={{ width: `${h.percent}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }

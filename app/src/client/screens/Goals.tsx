@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { axisColor } from "../axis";
 import { Window } from "../Window";
 import { Balance } from "./Balance";
 import { Understanding } from "./Understanding";
@@ -129,7 +130,9 @@ function GoalList({ goals }: { goals: Goal[] }) {
     <ul className="goal-list">
       {goals.map((g) => (
         <li key={g.id}>
-          <span className="axis">{g.axis}</span>
+          <span className="axis" style={{ color: axisColor(g.axis) }}>
+            {g.axis}
+          </span>
           {g.title}
           {g.level === "quarterly" && g.sessions !== null && <span className="muted">（{g.sessions}回）</span>}
         </li>

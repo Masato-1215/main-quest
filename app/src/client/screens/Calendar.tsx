@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { axisColor } from "../axis";
 import { Window } from "../Window";
 
 interface CalendarData {
@@ -9,14 +10,16 @@ interface CalendarData {
   quotas: { axis: string; count: number }[];
   /** monthly = その月の目標 JSON の回数、default = ロードマップの基本の回数 */
   quotaSource: "monthly" | "default";
+  /** 作業する曜日（0 = 日曜 … 6 = 土曜） */
+  weekdays: number[];
 }
 
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
 
 /**
- * 作業日のカレンダー。日付をタップすると作業日を付けたり外したりできる。
- * 付けた日には、月の回数の配分に沿って軸が割り振られる（null は予備日）。
- * 昨日までの日は変えられない。
+ * 作業日のカレンダー。上の曜日で選んだ日が自動で作業日になる（既定は月〜金）。
+ * 日付をタップすると、その日だけ付けたり外したりできる（任意）。
+ * 作業日には、月の回数の配分に沿って軸が割り振られる（null は予備日）。昨日までの日は変えられない。
  */
 export function Calendar() {
   const [month, setMonth] = useState<string | null>(null);
@@ -51,11 +54,38 @@ export function Calendar() {
     }
   }
 
+  /** 作業する曜日を切り替える。明日以降の今月の作業日が入れ直される */
+  async function togglePattern(weekday: number) {
+    if (busy) return;
+    const next = data!.weekdays.includes(weekday) ? data!.weekdays.filter((w) => w !== weekday) : [...data!.weekdays, weekday];
+    setBusy(true);
+    try {
+      await api("/calendar/pattern", { method: "PUT", body: { weekdays: next } });
+      setData(await api<CalendarData>(`/calendar?month=${data!.month}`));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const spare = data.days.filter((d) => d.axis === null).length;
 
   return (
     <>
       <Window title="作業日">
+        <div className="weekday-pick" aria-label="作業する曜日">
+          {WEEK.map((w, i) => (
+            <button
+              key={w}
+              type="button"
+              className={data.weekdays.includes(i) ? "active" : ""}
+              onClick={() => togglePattern(i)}
+              aria-pressed={data.weekdays.includes(i)}
+              disabled={busy}
+            >
+              {w}
+            </button>
+          ))}
+        </div>
         <div className="month-nav">
           <button type="button" onClick={() => setMonth(shiftMonth(data.month, -1))} aria-label="前の月">
             ◀
@@ -95,7 +125,11 @@ export function Calendar() {
             return (
               <button key={date} type="button" className={classes} onClick={() => toggle(date)}>
                 <span className="num">{Number(date.slice(8))}</span>
-                {isWork && <span className="axis-tag">{axis ? shortAxis(axis) : "予備"}</span>}
+                {isWork && (
+                  <span className="axis-tag" style={axis ? { color: axisColor(axis) } : undefined}>
+                    {axis ? shortAxis(axis) : "予備"}
+                  </span>
+                )}
               </button>
             );
           })}

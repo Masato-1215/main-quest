@@ -48,3 +48,27 @@ export function prevMonth(month: string): string {
 export function firstDayOf(month: string): LocalDate {
   return `${month}-01`;
 }
+
+/** その月の最後の日（"2026-12" → "2026-12-31"） */
+export function lastDayOf(month: string): LocalDate {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const d = new Date(Date.UTC(y, m, 0));
+  return d.toISOString().slice(0, 10);
+}
+
+/** a の日から b の日まで何日あるか（同じ日なら 0、b が前なら負） */
+export function daysBetween(a: LocalDate, b: LocalDate): number {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+}
+
+/** n 日後の日付（n が負なら前） */
+export function addDays(date: LocalDate, n: number): LocalDate {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** 曜日（0 = 日曜 … 6 = 土曜）。暦の上の日付から出すので、地域に左右されない */
+export function weekdayOf(date: LocalDate): number {
+  return new Date(`${date}T00:00:00Z`).getUTCDay();
+}

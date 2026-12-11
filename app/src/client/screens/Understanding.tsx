@@ -13,8 +13,8 @@ interface Message {
 }
 
 /**
- * AI の理解を直す対話。クエストがずれていると感じたら、ここで AI に話す。
- * AI が覚えた「決まり」は、次の朝からのクエスト作成に必ず使われる。決まりは自分で取り消せる。
+ * AI の理解を直す対話。目標の理解がずれていると感じたら、ここで AI に話す。
+ * AI が覚えた「決まり」は、月末の目標決めに必ず使われる。決まりは自分で取り消せる。
  */
 export function Understanding() {
   const [rules, setRules] = useState<Rule[]>([]);
@@ -70,7 +70,7 @@ export function Understanding() {
 
   return (
     <Window title="AIの理解">
-      <p className="system-line muted">クエストが目標とずれていると感じたら、ここで話してください。覚えた決まりは、次の朝のクエストから使われます。</p>
+      <p className="system-line muted">覚えた決まりは、月末の目標決めに使われます。</p>
       {rules.length > 0 && (
         <ul className="rule-list">
           {rules.map((r) => (

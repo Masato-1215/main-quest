@@ -5,7 +5,7 @@
  * - POST   /understanding/chat   … AI に話しかける。AI が決まりを足したり消したりする
  * - DELETE /understanding/:id    … 決まりを自分で取り消す
  *
- * 決まりは、毎朝のクエスト作成に「必ず従う」として渡される（quests.ts の buildContext）。
+ * 決まりは、月の切り替えで目標を決める AI に「必ず従う」として渡される（quests.ts の buildContext）。
  */
 import { monthOf } from "@main-quest/core";
 import { Hono } from "hono";
@@ -53,7 +53,7 @@ understandingRoutes.post("/understanding/chat", async (c) => {
 
   const today = await todayFor(db, userId, c.env.TIME_ZONE);
   const month = monthOf(today);
-  // 対話は「毎朝のクエスト以外」の AI なので、450円を超えたら止める
+  // 対話は月の切り替え以外の AI なので、450円を超えたら止める
   const cost = await monthCostJpy(db, userId, month, JPY_PER_USD);
   const state = budgetState(cost.jpy);
   if (state === "stop_extras" || state === "over") return c.json({ error: "budget" }, 400);

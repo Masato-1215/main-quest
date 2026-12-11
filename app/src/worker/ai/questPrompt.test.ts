@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { QUEST_SYSTEM, questUserPrompt } from "./questPrompt";
+import { questUserPrompt } from "./questPrompt";
 
 describe("questUserPrompt", () => {
   const base = {
@@ -39,9 +39,5 @@ describe("questUserPrompt", () => {
       "# 利用者が直した理解（必ず従う）\n- 作家の日は題材決めを先に出す",
     );
     expect(questUserPrompt(base)).not.toContain("利用者が直した理解");
-  });
-
-  it("system には5つの能力値の名前が入る", () => {
-    for (const s of ["創造力", "知力", "体力", "忍耐力", "魅力"]) expect(QUEST_SYSTEM).toContain(s);
   });
 });

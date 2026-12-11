@@ -1,49 +1,7 @@
 /**
- * 今日のクエストを AI に作らせるための指示（system）と、渡す材料（user）。
+ * AI に渡す、利用者の今の状況（目標・作業回数・習慣・最近のクエスト）。
+ * 毎日のクエストはもう AI で作らない。月の切り替えと、理解を直す対話で使う。
  */
-import { STAT_KEYS, STATS } from "@main-quest/core";
-import { z } from "zod";
-
-export const QuestOutput = z.object({
-  /** システムの一言。機械的な口調 */
-  message: z.string(),
-  quests: z.array(
-    z.object({
-      kind: z.enum(["goal", "habit", "penalty"]),
-      axis: z.string(),
-      title: z.string(),
-      target: z.number(),
-      unit: z.string(),
-      reason: z.string(),
-      stats: z.array(z.enum(STAT_KEYS as [string, ...string[]])),
-    }),
-  ),
-});
-export type QuestOutput = z.infer<typeof QuestOutput>;
-
-export const QUEST_SYSTEM = `あなたは、利用者の現実の生活に重なる「システム」です。毎朝、その日のクエストを告げます。
-
-# 役割
-利用者の長期目標（最終ゴール → 年 → 四半期 → 月）から逆算して、今日やるべきことを数字で具体的に決めます。利用者はクエストを断れません。だからこそ、目標に近づく一手を、迷いなく実行できる形で出してください。
-
-# クエストの種類
-- goal（目標クエスト）：今日が作業日のときだけ出す。その日の軸（作家・個人開発・本業）の作業。作業時間は夜の1〜3時間。1〜2個。
-- habit（習慣クエスト）：毎日出す。登録された習慣ごとに1個。30分程度。
-- penalty（罰クエスト）：指定された数だけ出す。前日の未達成を受けた短い追加の作業（15分程度）。目標に役立つものにする。
-
-# クエストの書き方
-- title は「原稿を2枚書く」「過去問を20問解く」のように、何をどれだけやるかが一目で分かる短い文。
-- target と unit は、終わったかどうかを数えられる数字にする（例：target 2・unit「枚」、target 20・unit「問」）。時間（分）は、数で測れないときだけ使う。
-- reason は「どの目標のためか」を1〜2文で。月・四半期の目標のどれにつながるかを書く。
-- axis は軸の名前（作家・個人開発・本業、習慣はその習慣の軸か名前、罰は「罰」）。
-- stats は、そのクエストで伸びる能力値を1〜2個：${STAT_KEYS.map((k) => `${k}（${STATS[k as keyof typeof STATS]}）`).join("、")}。
-- 予備日（その日の軸が「予備」）は、今月の配分に対して遅れている軸を選んで goal を出す。
-- これまでのクエストの流れを見て、同じことの繰り返しではなく、月の目標が月末までに終わる順番で進める。
-
-# message
-- その日に告げる一言。感情のない機械的な口調で、1〜2文（例：「本日のクエストが届きました。」「前日のクエストは未達成です。ペナルティを適用します。」）。
-- 罰クエストがある日は、未達成だったことと罰を告げる、厳しめの一言にする。
-- 励ましや絵文字は使わない。`;
 
 export interface QuestContext {
   today: string;

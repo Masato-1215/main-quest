@@ -619,3 +619,119 @@ button.redo {
   width: 100%;
   margin-top: 12px;
 }
+
+/* ワンタップの完了と、軸の色（--axis は画面側で軸ごとに入れる） */
+.quest {
+  border-left: 3px solid var(--axis, var(--glow-soft));
+}
+.quest-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.check {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--axis, var(--glow));
+  color: var(--bg);
+  font-size: 1rem;
+  line-height: 1;
+}
+.quest.done .check {
+  background: var(--axis, var(--glow));
+  box-shadow: 0 0 8px var(--axis, var(--glow-soft));
+}
+.quest.done .quest-title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.quest .quest-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  text-align: left;
+}
+.quest-meta {
+  font-size: 0.7rem;
+  color: var(--axis, var(--muted));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quest-row .quest-target {
+  flex: none;
+  white-space: nowrap;
+}
+.quest-note {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(127, 212, 255, 0.2);
+}
+.quest-note .row input[type="number"] {
+  width: 5.5em;
+}
+.quest-note input {
+  /* iPhone は 16px 未満の入力欄で画面が拡大されるため */
+  font-size: 16px;
+  min-width: 0;
+}
+.quest-note .quest-reason {
+  margin: 0 0 8px;
+  padding: 0;
+  border: none;
+}
+
+/* 今月の進み具合：バーと％、ペースの線 */
+.balance-list li .axis {
+  color: var(--axis, var(--glow));
+}
+.balance-list li .bar-done {
+  background: var(--axis, var(--glow));
+}
+.balance-list li.behind .bar-done {
+  background: var(--warn);
+}
+.balance-list li.behind .balance-sub {
+  color: var(--warn);
+}
+.bar {
+  overflow: visible;
+}
+.bar-pace {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+  opacity: 0.8;
+}
+.balance-sub {
+  margin-top: 4px;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+/* 作業する曜日 */
+.weekday-pick {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.weekday-pick button {
+  flex: 1;
+  padding: 6px 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.weekday-pick button.active {
+  color: var(--glow);
+  border-color: var(--glow);
+  box-shadow: 0 0 6px var(--glow-soft);
+}

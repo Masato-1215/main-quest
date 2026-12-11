@@ -13,7 +13,7 @@
  *
  * 後の PR で、AI がこの割り振りを見直せるようにする。これはその土台と、AI が使えないときの代わり。
  */
-import type { LocalDate } from "./date";
+import { addDays, lastDayOf, weekdayOf, type LocalDate } from "./date";
 
 export interface Quota {
   axis: string;
@@ -72,4 +72,33 @@ export function quotaProgress(quotas: Quota[], assignments: Assignment[]) {
     planned: q.count,
     assigned: assignments.filter((a) => a.axis === q.axis).length,
   }));
+}
+
+// ---- 曜日のパターン ----
+
+/**
+ * 作業する曜日の設定（"12345" = 月〜金。0 = 日曜 … 6 = 土曜）を読む。
+ * 0〜6 以外の文字は無視し、重ならないよう小さい順にそろえる
+ */
+export function parseWeekdays(text: string): number[] {
+  return [...new Set([...text].filter((c) => /[0-6]/.test(c)).map(Number))].sort((a, b) => a - b);
+}
+
+/** 曜日の設定を保存する形（"12345"）にする */
+export function formatWeekdays(days: number[]): string {
+  return parseWeekdays(days.join("")).join("");
+}
+
+/**
+ * その月のうち、from の日以降で、決めた曜日に当たる日を並べる。
+ * 予定タブで手で付けなくても、この日が作業日になる
+ */
+export function patternDays(args: { month: string; from: LocalDate; weekdays: number[] }): LocalDate[] {
+  const last = lastDayOf(args.month);
+  const first = `${args.month}-01`;
+  const days: LocalDate[] = [];
+  for (let d = args.from > first ? args.from : first; d <= last; d = addDays(d, 1)) {
+    if (args.weekdays.includes(weekdayOf(d))) days.push(d);
+  }
+  return days;
 }
