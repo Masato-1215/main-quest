@@ -189,7 +189,7 @@ export async function buildContext(db: D1Database, userId: string, today: string
   const year = today.slice(0, 4);
   const quarter = `${year}-Q${Math.floor((Number(today.slice(5, 7)) - 1) / 3) + 1}`;
 
-  const [work, prevDay, goals, monthly, defaults, doneDays, habits, notes, recent, understandings] = await db.batch([
+  const [work, prevDay, goals, monthly, defaults, doneDays, habits, notes, recent] = await db.batch([
     db.prepare("SELECT axis FROM work_days WHERE user_id = ? AND date = ?").bind(userId, today),
     db
       .prepare(
@@ -209,7 +209,6 @@ export async function buildContext(db: D1Database, userId: string, today: string
     db
       .prepare("SELECT date, title, target, unit FROM quests WHERE user_id = ? AND date < ? ORDER BY date DESC, sort_order LIMIT 30")
       .bind(userId, today),
-    db.prepare("SELECT text FROM understandings WHERE user_id = ? AND active = 1 ORDER BY id").bind(userId),
   ]);
   type Row = Record<string, unknown>;
   const rows = (r: D1Result | undefined) => (r?.results ?? []) as Row[];
@@ -243,7 +242,6 @@ export async function buildContext(db: D1Database, userId: string, today: string
       (h) => ({ name: h.name, axis: h.axis, note: h.note, goal: h.goal_text }),
     ),
     notes: JSON.parse((rows(notes)[0]?.notes_json as string | undefined) ?? "[]") as string[],
-    understandings: rows(understandings).map((r) => r.text as string),
     recent: rows(recent) as QuestContext["recent"],
   };
 }

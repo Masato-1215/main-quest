@@ -16,8 +16,8 @@ export const RULES = {
   milestoneXp: { major: 500, minor: 150 },
   /** レベル n から n+1 に上がるのに必要な経験値 = levelStep × n */
   levelStep: 100,
-  /** 作業日の目標クエストの長さ（分）。ロードマップの「1回は2時間」から */
-  goalMinutes: 120,
+  /** 作業日の目標クエストの長さ（分）。2026-12-11：本人の希望で60分 */
+  goalMinutes: 60,
   /** 数字の入っていない習慣の、1日の目標（1回やる） */
   habitDefault: { target: 1, unit: "回" },
 } as const;
