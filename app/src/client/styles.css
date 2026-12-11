@@ -142,15 +142,24 @@ textarea {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  line-height: 1.5;
+  gap: 18px;
+  line-height: 1.6;
+}
+/* 軸を見出しにして、目標は下に字下げする。長い文でも読みやすいように */
+.goal-list li {
+  padding-left: 1em;
 }
 .goal-list .axis {
-  display: inline-block;
-  min-width: 4.5em;
-  margin-right: 8px;
+  display: block;
+  margin: 0 0 4px -1em;
   font-size: 0.75rem;
+  letter-spacing: 0.1em;
   color: var(--glow);
+}
+.balance-list + .goal-list {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px dashed rgba(127, 212, 255, 0.2);
 }
 
 /* 下のタブ。ホーム画面アプリでは画面の下端（ホームバー）を避ける */
