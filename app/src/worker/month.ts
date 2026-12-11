@@ -68,11 +68,11 @@ async function buildMonth(env: Env, userId: string, month: string, today: string
       .bind(userId, month),
     db
       .prepare(
-        `SELECT w.date, w.axis, d.goal_ratio, d.cleared, d.xp_delta FROM work_days w
+        `SELECT w.date, w.axis, d.goal_ratio, d.cleared, d.xp_delta, d.work_axis AS credit_axis FROM work_days w
          LEFT JOIN quest_days d ON d.user_id = w.user_id AND d.date = w.date
          WHERE w.user_id = ?1 AND w.date LIKE ?2
          UNION
-         SELECT d.date, NULL, d.goal_ratio, d.cleared, d.xp_delta FROM quest_days d
+         SELECT d.date, NULL, d.goal_ratio, d.cleared, d.xp_delta, d.work_axis FROM quest_days d
          WHERE d.user_id = ?1 AND d.date LIKE ?2 AND NOT EXISTS (SELECT 1 FROM work_days w WHERE w.user_id = d.user_id AND w.date = d.date)`,
       )
       .bind(userId, `${last}-%`),
@@ -92,7 +92,14 @@ async function buildMonth(env: Env, userId: string, month: string, today: string
   if (!c.all_goals) return null;
   const imported = (c.month_goals ?? 0) > 0;
 
-  type DayRow = { date: string; axis: string | null; goal_ratio: number | null; cleared: number | null; xp_delta: number | null };
+  type DayRow = {
+    date: string;
+    axis: string | null;
+    goal_ratio: number | null;
+    cleared: number | null;
+    xp_delta: number | null;
+    credit_axis: string | null;
+  };
   const user = await db.prepare("SELECT start_date FROM users WHERE id = ?").bind(userId).first<{ start_date: string | null }>();
   // 試運転の日は振り返りに数えない
   const dayRows = ((lastDays?.results ?? []) as DayRow[]).filter((d) => !isTrialDay(d.date, user?.start_date ?? null));
@@ -107,6 +114,7 @@ async function buildMonth(env: Env, userId: string, month: string, today: string
           date: d.date,
           axis: d.axis,
           goalRatio: d.goal_ratio,
+          creditAxis: d.axis === null ? d.credit_axis : null,
           cleared: d.cleared === null ? null : d.cleared === 1,
           xpDelta: d.xp_delta,
         })),

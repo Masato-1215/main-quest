@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../api";
 import { Window } from "../Window";
-import { Understanding } from "./Understanding";
+import { axisColor } from "../axis";
 
 interface Quest {
   id: number;
@@ -11,6 +11,7 @@ interface Quest {
   target: number;
   unit: string;
   reason: string;
+  goal_title: string | null;
   actual: number;
   memo: string | null;
 }
@@ -19,7 +20,7 @@ interface Day {
   work_axis: string | null;
   penalty_count: number;
   message: string;
-  source: "ai" | "fallback";
+  source: "ai" | "fallback" | "rule";
   judged: boolean;
   quests: Quest[];
 }
@@ -33,12 +34,10 @@ interface Last {
   levelAfter: number;
 }
 
-const KIND_LABEL = { goal: "目標", habit: "習慣", penalty: "罰" } as const;
-
 /**
- * 本日のクエスト。各クエストをタップすると「なぜこのクエストか」が出る。
+ * 本日のクエスト。左の丸をタップすると完了（もう一度で取り消し）。翌朝、この記録から自動で判定する。
+ * クエストの文をタップすると、途中までの数やメモを残せる（任意）。
  * ふだんは毎朝の時刻（設定の「毎朝の通知」）に自動で届く。届く前でも「受け取る」で先に作れる。
- * 下の「報告」で、今日か昨日の分の実績を記録する。
  */
 export function Quests() {
   const [today, setToday] = useState<Day | null | undefined>(undefined);
@@ -47,7 +46,6 @@ export function Quests() {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const [last, setLast] = useState<Last | null>(null);
-  const [talk, setTalk] = useState(false);
 
   async function reload() {
     const [t, y] = await Promise.all([
@@ -88,6 +86,20 @@ export function Quests() {
     }
   }
 
+  /** ワンタップの完了・取り消し。返ってきた日の内容で画面を更新する */
+  async function tap(q: Quest, day: Day) {
+    setBusy(true);
+    try {
+      const r = await api<{ day: Day | null }>(`/quests/${q.id}/done`, { body: { done: q.actual < q.target } });
+      if (r.day && day === today) setToday(r.day);
+      else if (r.day) setYesterday(r.day);
+    } catch {
+      await reload();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (today === undefined) return null;
   const day = which === "yesterday" && yesterday ? yesterday : today;
 
@@ -107,7 +119,7 @@ export function Quests() {
         {day === null ? (
           <div className="form">
             <p className="system-line">クエストはまだ届いていません。</p>
-            {yesterday && <p className="system-line warn">受け取ると前日が判定され、昨日の報告は締め切られます。</p>}
+            {yesterday && <p className="system-line warn">受け取ると前日が判定され、昨日の記録は締め切られます。</p>}
             <button type="button" onClick={receive} disabled={busy}>
               {busy ? "生成中…" : "受け取る"}
             </button>
@@ -117,28 +129,44 @@ export function Quests() {
             {which === "today" && last && <Verdict last={last} />}
             <p className="system-line">{day.message}</p>
             <ul className="quest-list">
-              {day.quests.map((q) => (
-                <li key={q.id} className={`quest ${q.kind}${q.actual >= q.target ? " done" : ""}`}>
-                  <button type="button" className="link" onClick={() => setOpen(open === q.id ? null : q.id)}>
-                    <span className="quest-kind">{KIND_LABEL[q.kind]}</span>
-                    <span className="quest-title">{q.title}</span>
-                    <span className="quest-target">
-                      {q.actual} / {q.target}
-                      {q.unit}
-                    </span>
-                  </button>
-                  {open === q.id && (
-                    <p className="quest-reason">
-                      {q.reason}
-                      {q.memo && <span className="quest-memo">メモ：{q.memo}</span>}
-                    </p>
-                  )}
-                </li>
-              ))}
+              {day.quests.map((q) => {
+                const done = q.actual >= q.target;
+                return (
+                  <li
+                    key={q.id}
+                    className={`quest ${q.kind}${done ? " done" : ""}`}
+                    style={{ "--axis": axisColor(q.axis) } as React.CSSProperties}
+                  >
+                    <div className="quest-row">
+                      <button
+                        type="button"
+                        className="check"
+                        onClick={() => tap(q, day)}
+                        disabled={busy || day.judged}
+                        aria-label={done ? `${q.title}の完了を取り消す` : `${q.title}を完了`}
+                        aria-pressed={done}
+                      >
+                        {done ? "✓" : ""}
+                      </button>
+                      <button type="button" className="link quest-body" onClick={() => setOpen(open === q.id ? null : q.id)}>
+                        <span className="quest-title">{q.title}</span>
+                        <span className="quest-meta">
+                          {q.axis}
+                          {q.goal_title && <> · {q.goal_title}</>}
+                        </span>
+                      </button>
+                      <span className="quest-target">
+                        {q.actual}/{q.target}
+                        {q.unit}
+                      </span>
+                    </div>
+                    {open === q.id && <QuestNote quest={q} day={day} onSaved={reload} />}
+                  </li>
+                );
+              })}
             </ul>
-            {day.source === "fallback" && <p className="system-line muted">AIに接続できなかったため、標準のクエストです。</p>}
             {day.quests.length === 0 && <p className="system-line warn">クエストが1つもありません。</p>}
-            {which === "today" && (day.quests.length === 0 || (day.source === "fallback" && day.quests.every((q) => q.actual === 0))) && (
+            {which === "today" && day.quests.length === 0 && (
               <button type="button" className="redo" onClick={redo} disabled={busy}>
                 {busy ? "生成中…" : "クエストを作り直す"}
               </button>
@@ -146,13 +174,6 @@ export function Quests() {
           </>
         )}
       </Window>
-      {day && !day.judged && day.quests.length > 0 && <Report key={day.date} day={day} onSaved={reload} />}
-      {day && (
-        <button type="button" className="secondary wide" onClick={() => setTalk(!talk)}>
-          {talk ? "閉じる" : "クエストが目標とずれている"}
-        </button>
-      )}
-      {talk && <Understanding />}
     </>
   );
 }
@@ -171,144 +192,55 @@ function Verdict({ last }: { last: Last }) {
   );
 }
 
-interface Draft {
-  quest_id: number;
-  actual: string;
-  memo: string;
-}
-
-/**
- * 報告：話した文（iPhone のキーボードのマイクで音声入力できる）を AI が数とメモに分け、
- * 利用者が確認・修正してから確定する。AI が使えないときは、数を手で入れられる。
- */
-function Report({ day, onSaved }: { day: Day; onSaved: () => Promise<void> }) {
-  const [text, setText] = useState("");
-  const [drafts, setDrafts] = useState<Draft[] | null>(null);
+/** 途中までの数とメモ（任意）。数は今までの記録に足す */
+function QuestNote({ quest, day, onSaved }: { quest: Quest; day: Day; onSaved: () => Promise<void> }) {
+  const [amount, setAmount] = useState("");
+  const [memo, setMemo] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const n = Number(amount);
+  const valid = (amount.trim() === "" || (Number.isFinite(n) && n >= 0)) && (amount.trim() !== "" || memo.trim() !== "");
 
-  function blank(): Draft[] {
-    return day.quests.map((q) => ({ quest_id: q.id, actual: "", memo: "" }));
-  }
-
-  async function extract() {
+  async function save() {
     setBusy(true);
     setNote("");
     try {
-      const r = await api<{ entries: { quest_id: number; actual: number; memo: string }[]; ai?: boolean }>(
-        "/reports/extract",
-        { body: { date: day.date, text } },
-      );
-      const byId = new Map(r.entries.map((e) => [e.quest_id, e]));
-      setDrafts(
-        blank().map((d) => {
-          const e = byId.get(d.quest_id);
-          return e ? { ...d, actual: String(e.actual), memo: e.memo } : d;
-        }),
-      );
-      if (r.ai === false) setNote("AIで読み取れなかったので、数を手で入れてください。");
-      else if (r.entries.length === 0) setNote("報告に当てはまるクエストが見つかりませんでした。");
-    } catch (err) {
-      setNote(err instanceof ApiError && err.code === "closed" ? "この日の報告は締め切られました。" : "読み取りに失敗しました。");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function save() {
-    if (!drafts) return;
-    const entries = drafts
-      .filter((d) => d.actual.trim() !== "" && Number.isFinite(Number(d.actual)) && Number(d.actual) >= 0)
-      .map((d) => ({ quest_id: d.quest_id, actual: Number(d.actual), memo: d.memo }));
-    if (entries.length === 0) {
-      setNote("数が1つも入っていません。");
-      return;
-    }
-    setBusy(true);
-    try {
-      await api("/reports", { body: { date: day.date, text, entries } });
-      setDrafts(null);
-      setText("");
-      setNote(`${entries.length}件を記録しました。`);
+      await api("/reports", {
+        body: { date: day.date, entries: [{ quest_id: quest.id, actual: amount.trim() === "" ? 0 : n, memo }] },
+      });
+      setAmount("");
+      setMemo("");
       await onSaved();
     } catch (err) {
-      setNote(err instanceof ApiError && err.code === "closed" ? "この日の報告は締め切られました。" : "記録に失敗しました。");
+      setNote(err instanceof ApiError && err.code === "closed" ? "締め切られました。" : "記録に失敗しました。");
     } finally {
       setBusy(false);
     }
-  }
-
-  function update(i: number, patch: Partial<Draft>) {
-    setDrafts((ds) => ds && ds.map((d, j) => (j === i ? { ...d, ...patch } : d)));
   }
 
   return (
-    <Window title="報告">
-      {drafts === null ? (
-        <div className="form">
-          <p className="system-line muted">やったことを話すか書いてください。キーボードのマイクで音声入力できます。</p>
-          <textarea
-            className="report-text"
-            rows={4}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="例：小説を2枚書いた。英語は30分やった。"
+    <div className="quest-note">
+      {quest.reason && <p className="quest-reason">{quest.reason}</p>}
+      {quest.memo && <p className="quest-memo">メモ：{quest.memo}</p>}
+      {!day.judged && (
+        <div className="row">
+          <input
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step="any"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder={`＋${quest.unit}`}
+            aria-label={`${quest.title}の途中までの数`}
           />
-          <div className="row">
-            <button type="button" onClick={extract} disabled={busy || text.trim() === ""}>
-              {busy ? "解析中…" : "解析する"}
-            </button>
-            <button type="button" className="secondary" onClick={() => setDrafts(blank())} disabled={busy}>
-              手で入れる
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="form">
-          <p className="system-line">内容を確かめて、確定してください。空欄のクエストは記録しません。</p>
-          <ul className="report-list">
-            {drafts.map((d, i) => {
-              const q = day.quests.find((x) => x.id === d.quest_id)!;
-              return (
-                <li key={d.quest_id}>
-                  <span className="quest-title">{q.title}</span>
-                  <label className="report-number">
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      step="any"
-                      value={d.actual}
-                      onChange={(e) => update(i, { actual: e.target.value })}
-                      aria-label={`${q.title}の実績`}
-                    />
-                    <span>
-                      / {q.target}
-                      {q.unit}
-                    </span>
-                  </label>
-                  <input
-                    type="text"
-                    value={d.memo}
-                    onChange={(e) => update(i, { memo: e.target.value })}
-                    placeholder="メモ"
-                    aria-label={`${q.title}のメモ`}
-                  />
-                </li>
-              );
-            })}
-          </ul>
-          <div className="row">
-            <button type="button" onClick={save} disabled={busy}>
-              {busy ? "記録中…" : "確定する"}
-            </button>
-            <button type="button" className="secondary" onClick={() => setDrafts(null)} disabled={busy}>
-              戻る
-            </button>
-          </div>
+          <input type="text" value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="メモ" aria-label={`${quest.title}のメモ`} />
+          <button type="button" onClick={save} disabled={busy || !valid}>
+            記録
+          </button>
         </div>
       )}
-      {note && <p className="system-line">{note}</p>}
-    </Window>
+      {note && <p className="system-line warn">{note}</p>}
+    </div>
   );
 }

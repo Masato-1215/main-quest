@@ -30,4 +30,16 @@ describe("axisBalance", () => {
     expect(w!.done).toBe(0);
     expect(w!.lagging).toBe(true);
   });
+
+  it("予備日に進めた軸は、その軸のできた回数に足して遅れを減らす", () => {
+    const [w] = axisBalance({
+      quotas,
+      today: "2026-12-24",
+      days: [
+        { date: "2026-12-21", axis: "作家", goalRatio: 0 },
+        { date: "2026-12-22", axis: null, goalRatio: 1, creditAxis: "作家" },
+      ],
+    });
+    expect(w).toMatchObject({ past: 1, done: 1, behind: 0 });
+  });
 });

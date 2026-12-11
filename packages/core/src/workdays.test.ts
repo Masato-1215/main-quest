@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assignAxes, quotaProgress } from "./workdays";
+import { assignAxes, formatWeekdays, parseWeekdays, patternDays, quotaProgress } from "./workdays";
 
 const dec = (d: number) => `2026-12-${String(d).padStart(2, "0")}`;
 const DEC_QUOTAS = [
@@ -73,5 +73,25 @@ describe("assignAxes", () => {
 
   it("作業日がなければ空", () => {
     expect(assignAxes({ days: [], quotas: DEC_QUOTAS })).toEqual([]);
+  });
+});
+
+describe("曜日のパターン", () => {
+  it("曜日の設定を読み、そろえる", () => {
+    expect(parseWeekdays("51234")).toEqual([1, 2, 3, 4, 5]);
+    expect(parseWeekdays("1x17")).toEqual([1]);
+    expect(formatWeekdays([5, 1, 1])).toBe("15");
+  });
+
+  it("from 以降で決めた曜日の日を並べる（2026-12-11 は金曜）", () => {
+    const days = patternDays({ month: "2026-12", from: "2026-12-11", weekdays: [1, 2, 3, 4, 5] });
+    expect(days[0]).toBe("2026-12-11");
+    expect(days).not.toContain("2026-12-12");
+    expect(days).toHaveLength(15);
+    expect(days.at(-1)).toBe("2026-12-31");
+  });
+
+  it("曜日がなければ空", () => {
+    expect(patternDays({ month: "2026-12", from: "2026-12-01", weekdays: [] })).toEqual([]);
   });
 });

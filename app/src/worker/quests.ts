@@ -3,19 +3,22 @@
  *
  * - GET  /quests/today    … 今日のクエスト（まだなければ null）
  * - POST /quests/today    … 前日までを判定し、今日のクエストを作る（もうあれば、作り直さずにそれを返す）
- * - POST /quests/today/redo … 空の日・標準のクエストで報告前の日だけ、作り直す
+ * - POST /quests/today/redo … 空の日・ルールで作って記録前の日だけ、作り直す
+ * - POST /quests/:id/done … ワンタップで完了（done: false で取り消し）
  *
- * クエストは1日1回だけ作る。利用者は断ったり差し替えたりできない。
- * 毎朝の自動作成と通知は、後の PR で定時実行からこの処理を呼ぶ。
+ * クエストは1日1回、AI を使わずルール（core の dailyQuests）で作る。利用者は断ったり差し替えたりできない。
  */
-import { canRedoQuests, fallbackQuests, monthOf, normalizeQuests, type QuestDraft, type StatKey } from "@main-quest/core";
+import { canRedoQuests, dailyQuests, monthOf, SPARE, spareAxis, tapAmount, type StatKey } from "@main-quest/core";
 import { Hono } from "hono";
-import { AiUnavailableError, callStructured, monthCostJpy } from "./ai/client";
-import { BUDGET, budgetState, JPY_PER_USD, MODELS } from "./ai/pricing";
-import { QUEST_SYSTEM, QuestOutput, questUserPrompt, type QuestContext } from "./ai/questPrompt";
+import { monthCostJpy } from "./ai/client";
+import { BUDGET, budgetState, JPY_PER_USD } from "./ai/pricing";
+import type { QuestContext } from "./ai/questPrompt";
+import { ensureWorkDays } from "./calendar";
 import type { AppBindings, Env } from "./env";
 import { lastJudgement, settle } from "./judge";
 import { ensureMonthSafe } from "./month";
+import { isOpen } from "./reports";
+import { monthBalance } from "./status";
 import { todayFor } from "./user";
 
 export const questRoutes = new Hono<AppBindings>();
@@ -47,8 +50,8 @@ questRoutes.post("/quests/today", async (c) => {
 });
 
 /**
- * 今日のクエストを作り直す。クエストが1つもない日か、AI が使えずに標準のクエストになった
- * 報告前の日だけ（決まりは core の canRedoQuests）。罰クエストの数は前日の判定から同じに決まる
+ * 今日のクエストを作り直す。クエストが1つもない日か、ルールで作って記録前の日だけ
+ * （決まりは core の canRedoQuests）。罰クエストの数は前日の判定から同じに決まる
  */
 questRoutes.post("/quests/today/redo", async (c) => {
   const userId = c.get("userId");
@@ -62,7 +65,7 @@ questRoutes.post("/quests/today/redo", async (c) => {
        FROM quest_days d WHERE d.user_id = ? AND d.date = ?`,
     )
     .bind(userId, today)
-    .first<{ source: "ai" | "fallback"; judged: number; quests: number; reports: number }>();
+    .first<{ source: "ai" | "fallback" | "rule"; judged: number; quests: number; reports: number }>();
   if (!row) return c.json({ error: "no_day" }, 400);
   const ok = canRedoQuests({ questCount: row.quests, source: row.source, reportCount: row.reports, judged: row.judged === 1 });
   if (!ok) return c.json({ error: "cannot_redo" }, 400);
@@ -75,6 +78,41 @@ questRoutes.post("/quests/today/redo", async (c) => {
   return c.json({ today, day, last: await lastJudgement(db, userId, today) });
 });
 
+/**
+ * ワンタップの完了。目標までの残りを「タップの記録」として足す。done: false なら、タップの記録だけを消す
+ * （数やメモを入れた記録は残す）。判定は翌朝、この記録の数から今までどおりに行う
+ */
+questRoutes.post("/quests/:id/done", async (c) => {
+  const userId = c.get("userId");
+  const db = c.env.DB;
+  const id = Number(c.req.param("id"));
+  const body = await c.req.json<{ done?: unknown }>().catch(() => ({ done: undefined }));
+  if (!Number.isInteger(id) || typeof body.done !== "boolean") return c.json({ error: "invalid_body" }, 400);
+
+  const quest = await db
+    .prepare(
+      `SELECT q.date, q.target, COALESCE((SELECT SUM(r.actual) FROM reports r WHERE r.quest_id = q.id), 0) AS actual
+       FROM quests q WHERE q.id = ? AND q.user_id = ?`,
+    )
+    .bind(id, userId)
+    .first<{ date: string; target: number; actual: number }>();
+  if (!quest) return c.json({ error: "not_found" }, 404);
+  if (!(await isOpen(db, userId, c.env.TIME_ZONE, quest.date))) return c.json({ error: "closed" }, 400);
+
+  if (body.done) {
+    const amount = tapAmount(quest.target, quest.actual);
+    if (amount > 0) {
+      await db
+        .prepare("INSERT INTO reports (user_id, quest_id, date, actual, source) VALUES (?, ?, ?, ?, 'tap')")
+        .bind(userId, id, quest.date, amount)
+        .run();
+    }
+  } else {
+    await db.prepare("DELETE FROM reports WHERE user_id = ? AND quest_id = ? AND source = 'tap'").bind(userId, id).run();
+  }
+  return c.json({ date: quest.date, day: await loadDay(db, userId, quest.date) });
+});
+
 questRoutes.get("/usage", async (c) => {
   const userId = c.get("userId");
   const month = monthOf(await todayFor(c.env.DB, userId, c.env.TIME_ZONE));
@@ -82,53 +120,38 @@ questRoutes.get("/usage", async (c) => {
   return c.json({ month, costJpy: cost.jpy, calls: cost.calls, ...BUDGET, state: budgetState(cost.jpy) });
 });
 
-/** 今日のクエストを作って保存する。AI が使えなければ、決まった形のクエストにする */
+/**
+ * 今日のクエストを作って保存する。AI は使わず、今月の目標・作業日・軸の回転からルールで作る。
+ * 作業日がまだ入っていない月は、決めた曜日から自動で入れる。予備日は遅れている軸に当てる
+ */
 export async function createDay(env: Env, userId: string, today: string) {
-  const ctx = await buildContext(env.DB, userId, today);
-  let source: "ai" | "fallback" = "ai";
-  let message = "本日のクエストが届きました。";
-  let drafts: QuestDraft[];
-
-  try {
-    const cost = await monthCostJpy(env.DB, userId, monthOf(today), JPY_PER_USD);
-    if (budgetState(cost.jpy) === "over") throw new AiUnavailableError("今月の予算の上限に達しています。");
-    const out = await callStructured({
-      env,
-      userId,
-      month: monthOf(today),
-      purpose: "quest",
-      model: MODELS.think,
-      effort: "medium",
-      system: QUEST_SYSTEM,
-      user: questUserPrompt(ctx),
-      schema: QuestOutput,
-    });
-    drafts = normalizeQuests(out.quests as QuestDraft[], ctx);
-    message = out.message;
-    if (drafts.length === 0) throw new AiUnavailableError("AI のクエストが空でした。");
-  } catch (err) {
-    console.error("quest generation fell back:", err);
-    source = "fallback";
-    drafts = fallbackQuests({ workAxis: ctx.workAxis, habits: ctx.habits, penaltyCount: ctx.penaltyCount });
-    message =
-      ctx.penaltyCount > 0
-        ? "前日のクエストは未達成です。ペナルティを適用します。"
-        : "本日のクエストが届きました。";
-  }
-
   const db = env.DB;
+  await ensureWorkDays(db, userId, today);
+  const ctx = await buildContext(db, userId, today);
+  let workAxis = ctx.workAxis;
+  if (workAxis === "予備") workAxis = spareAxis((await monthBalance(db, userId, today)).axes) ?? SPARE;
+
+  const drafts = dailyQuests({
+    workAxis,
+    habits: ctx.habits.map((h) => ({ name: h.name, axis: h.axis, goalText: h.goal })),
+    monthGoals: ctx.monthGoals,
+    penaltyCount: ctx.penaltyCount,
+  });
+  const message =
+    ctx.penaltyCount > 0 ? "前日のクエストは未達成です。ペナルティを適用します。" : "本日のクエストが届きました。";
+
   await db.batch([
     db
       .prepare(
-        "INSERT INTO quest_days (user_id, date, work_axis, penalty_count, message, source) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, date) DO NOTHING",
+        "INSERT INTO quest_days (user_id, date, work_axis, penalty_count, message, source) VALUES (?, ?, ?, ?, ?, 'rule') ON CONFLICT(user_id, date) DO NOTHING",
       )
-      .bind(userId, today, ctx.workAxis, ctx.penaltyCount, message, source),
+      .bind(userId, today, workAxis, ctx.penaltyCount, message),
     ...drafts.map((q, i) =>
       db
         .prepare(
-          "INSERT INTO quests (user_id, date, kind, axis, title, target, unit, reason, stats_json, sort_order) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM quests WHERE user_id = ? AND date = ? AND sort_order = ?)",
+          "INSERT INTO quests (user_id, date, kind, axis, title, target, unit, reason, stats_json, sort_order, goal_title) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM quests WHERE user_id = ? AND date = ? AND sort_order = ?)",
         )
-        .bind(userId, today, q.kind, q.axis, q.title, q.target, q.unit, q.reason, JSON.stringify(q.stats), i, userId, today, i),
+        .bind(userId, today, q.kind, q.axis, q.title, q.target, q.unit, q.reason, JSON.stringify(q.stats), i, q.goalTitle, userId, today, i),
     ),
   ]);
   return loadDay(db, userId, today);
@@ -143,7 +166,7 @@ export async function loadDay(db: D1Database, userId: string, date: string) {
       .bind(userId, date),
     db
       .prepare(
-        `SELECT q.id, q.kind, q.axis, q.title, q.target, q.unit, q.reason, q.stats_json,
+        `SELECT q.id, q.kind, q.axis, q.title, q.target, q.unit, q.reason, q.stats_json, q.goal_title,
                 COALESCE((SELECT SUM(r.actual) FROM reports r WHERE r.quest_id = q.id), 0) AS actual,
                 (SELECT r.memo FROM reports r WHERE r.quest_id = q.id AND r.memo IS NOT NULL ORDER BY r.id DESC LIMIT 1) AS memo
          FROM quests q WHERE q.user_id = ? AND q.date = ? ORDER BY q.sort_order`,
