@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(wrangler deploy*)",
+      "Bash(npx wrangler deploy*)",
+      "Bash(npm exec wrangler deploy*)",
+      "Bash(wrangler versions deploy*)",
+      "Bash(npx wrangler versions deploy*)",
+      "Bash(wrangler d1 * --remote*)",
+      "Bash(npx wrangler d1 * --remote*)",
+      "Bash(npm exec wrangler d1 * --remote*)",
+      "Bash(wrangler secret *)",
+      "Bash(npx wrangler secret *)",
+      "Bash(npm exec wrangler secret *)",
+      "Bash(git push origin main)",
+      "Bash(git push origin main *)",
+      "Bash(git push * origin main)",
+      "Bash(git push * origin main *)",
+      "Bash(git push *:main*)"
+    ]
+  }
+}
