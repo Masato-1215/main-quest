@@ -23,8 +23,9 @@
 body {
   margin: 0;
   min-height: 100dvh;
+  /* 上の端だけをほのかに光らせる。大きさを決めておかないと、縦に長い画面で光が縦長の図形になる */
   background:
-    radial-gradient(ellipse at 50% -10%, rgba(60, 140, 200, 0.18), transparent 60%),
+    radial-gradient(ellipse 120% 320px at 50% 0, rgba(60, 140, 200, 0.18), transparent 70%) no-repeat,
     var(--bg);
 }
 
@@ -601,8 +602,18 @@ button.redo {
   border-radius: 50%;
   border: 1px solid var(--axis, var(--glow));
   color: var(--bg);
-  font-size: 1rem;
-  line-height: 1;
+  display: grid;
+  place-items: center;
+  letter-spacing: 0;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.check svg {
+  width: 18px;
+  height: 18px;
+}
+.check:disabled {
+  opacity: 0.6;
 }
 .quest.done .check {
   background: var(--axis, var(--glow));
@@ -698,4 +709,8 @@ button.redo {
   color: var(--glow);
   border-color: var(--glow);
   box-shadow: 0 0 6px var(--glow-soft);
+}
+/* 完了しても、左の線は軸の色のまま */
+.quest.done {
+  border-left-color: var(--axis, var(--glow-soft));
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
 import { Window } from "../Window";
 import { axisColor } from "../axis";
@@ -46,6 +46,10 @@ export function Quests() {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const [last, setLast] = useState<Last | null>(null);
+  /** タップしてサーバーの返事を待っている間の、完了・未完了の表示（押した瞬間に変えるため） */
+  const [pending, setPending] = useState<Record<number, boolean>>({});
+  /** 同じクエストを続けて押したとき、送る順番を守るための列 */
+  const queues = useRef(new Map<number, Promise<unknown>>());
 
   async function reload() {
     const [t, y] = await Promise.all([
@@ -86,18 +90,29 @@ export function Quests() {
     }
   }
 
-  /** ワンタップの完了・取り消し。返ってきた日の内容で画面を更新する */
-  async function tap(q: Quest, day: Day) {
-    setBusy(true);
-    try {
-      const r = await api<{ day: Day | null }>(`/quests/${q.id}/done`, { body: { done: q.actual < q.target } });
-      if (r.day && day === today) setToday(r.day);
-      else if (r.day) setYesterday(r.day);
-    } catch {
-      await reload();
-    } finally {
-      setBusy(false);
-    }
+  /**
+   * ワンタップの完了・取り消し。押した瞬間に表示を変え、裏でサーバーに送る。
+   * 返事が来たら、その日の内容で数字を正しく直す。失敗したら読み直して元に戻す
+   */
+  function tap(q: Quest, isToday: boolean) {
+    const done = !(pending[q.id] ?? q.actual >= q.target);
+    setPending((p) => ({ ...p, [q.id]: done }));
+    const prev = queues.current.get(q.id) ?? Promise.resolve();
+    const next = prev.then(async () => {
+      try {
+        const r = await api<{ day: Day | null }>(`/quests/${q.id}/done`, { body: { done } });
+        if (queues.current.get(q.id) !== next) return; // まだ後の操作が控えている
+        if (r.day && isToday) setToday(r.day);
+        else if (r.day) setYesterday(r.day);
+      } catch {
+        if (queues.current.get(q.id) === next) await reload();
+      }
+      if (queues.current.get(q.id) === next) {
+        queues.current.delete(q.id);
+        setPending(({ [q.id]: _, ...rest }) => rest);
+      }
+    });
+    queues.current.set(q.id, next);
   }
 
   if (today === undefined) return null;
@@ -130,7 +145,9 @@ export function Quests() {
             <p className="system-line">{day.message}</p>
             <ul className="quest-list">
               {day.quests.map((q) => {
-                const done = q.actual >= q.target;
+                const done = pending[q.id] ?? q.actual >= q.target;
+                // 返事を待つ間の数字：完了なら目標の数、取り消しならタップ前の記録のまま
+                const shown = pending[q.id] === true ? Math.max(q.actual, q.target) : q.actual;
                 return (
                   <li
                     key={q.id}
@@ -141,12 +158,16 @@ export function Quests() {
                       <button
                         type="button"
                         className="check"
-                        onClick={() => tap(q, day)}
-                        disabled={busy || day.judged}
+                        onClick={() => tap(q, day === today)}
+                        disabled={day.judged}
                         aria-label={done ? `${q.title}の完了を取り消す` : `${q.title}を完了`}
                         aria-pressed={done}
                       >
-                        {done ? "✓" : ""}
+                        {done && (
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        )}
                       </button>
                       <button type="button" className="link quest-body" onClick={() => setOpen(open === q.id ? null : q.id)}>
                         <span className="quest-title">{q.title}</span>
@@ -156,7 +177,7 @@ export function Quests() {
                         </span>
                       </button>
                       <span className="quest-target">
-                        {q.actual}/{q.target}
+                        {shown}/{q.target}
                         {q.unit}
                       </span>
                     </div>
