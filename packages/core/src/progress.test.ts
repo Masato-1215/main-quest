@@ -172,3 +172,16 @@ describe("isTrialDay", () => {
     expect(isTrialDay("2026-12-10", null)).toBe(false);
   });
 });
+
+describe("applyDay とクエスト以外の記録", () => {
+  it("記録の経験値は足すだけで、達成・未達成と罰クエストは変わらない", () => {
+    const base = { state: NEW_PLAYER, day: "2026-12-12", nextDay: "2026-12-13", quests: [write], reports: [] };
+    const without = applyDay(base);
+    const withLog = applyDay({ ...base, extras: [{ axis: "作家" }] });
+    expect(withLog.judgement.cleared).toBe(false);
+    expect(withLog.penaltyNext).toBe(without.penaltyNext);
+    expect(withLog.extraEarned).toBe(30);
+    expect(withLog.after.xp).toBe(Math.max(0, without.xp.earned + 30 - without.xp.lost));
+    expect(withLog.after.stats.creativity).toBe(30);
+  });
+});

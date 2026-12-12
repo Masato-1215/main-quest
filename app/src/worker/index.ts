@@ -10,6 +10,7 @@ import { authRoutes, requireLogin } from "./auth";
 import type { AppBindings, Env } from "./env";
 import { calendarRoutes } from "./calendar";
 import { goalRoutes } from "./goals";
+import { logRoutes } from "./logs";
 import { habitRoutes } from "./habits";
 import { questRoutes } from "./quests";
 import { reportRoutes } from "./reports";
@@ -32,6 +33,7 @@ app.route("/", habitRoutes);
 app.route("/", calendarRoutes);
 app.route("/", questRoutes);
 app.route("/", reportRoutes);
+app.route("/", logRoutes);
 app.route("/", statusRoutes);
 app.route("/", pushRoutes);
 

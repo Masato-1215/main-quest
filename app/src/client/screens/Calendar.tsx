@@ -12,6 +12,8 @@ interface CalendarData {
   quotaSource: "monthly" | "default";
   /** 作業する曜日（0 = 日曜 … 6 = 土曜） */
   weekdays: number[];
+  /** クエスト以外にやったこと。その日は作業した日として見せる */
+  logs: { date: string; axis: string }[];
 }
 
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
@@ -119,7 +121,8 @@ export function Calendar() {
             if (!date) return <div key={`blank-${i}`} />;
             const isWork = byDate.has(date);
             const axis = byDate.get(date);
-            const classes = ["day", isWork && "work", date < data.today && "past", date === data.today && "today"]
+            const logged = data.logs.filter((l) => l.date === date);
+            const classes = ["day", (isWork || logged.length > 0) && "work", date < data.today && "past", date === data.today && "today"]
               .filter(Boolean)
               .join(" ");
             return (
@@ -128,6 +131,13 @@ export function Calendar() {
                 {isWork && (
                   <span className="axis-tag" style={axis ? { color: axisColor(axis) } : undefined}>
                     {axis ? shortAxis(axis) : "予備"}
+                  </span>
+                )}
+                {logged.length > 0 && (
+                  <span className="log-dots" aria-label={`記録：${logged.map((l) => shortAxis(l.axis)).join("・")}`}>
+                    {logged.map((l) => (
+                      <i key={l.axis} style={{ "--axis": axisColor(l.axis) } as React.CSSProperties} />
+                    ))}
                   </span>
                 )}
               </button>

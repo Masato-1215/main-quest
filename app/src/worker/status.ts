@@ -48,7 +48,10 @@ statusRoutes.get("/balance", async (c) => {
   const { month, start, axes } = await monthBalance(db, userId, today);
   const { results: habitRows } = await db
     .prepare(
-      `SELECT q.axis, q.title, q.date, q.target, COALESCE((SELECT SUM(r.actual) FROM reports r WHERE r.quest_id = q.id), 0) AS actual
+      `SELECT q.axis, q.title, q.date, q.target,
+              CASE WHEN EXISTS (SELECT 1 FROM extra_logs e WHERE e.user_id = q.user_id AND e.date = q.date AND e.axis = q.axis)
+                   THEN q.target  -- 同じ軸のことを「やったことを記録」していれば、その日はやった日
+                   ELSE COALESCE((SELECT SUM(r.actual) FROM reports r WHERE r.quest_id = q.id), 0) END AS actual
        FROM quests q JOIN quest_days d ON d.user_id = q.user_id AND d.date = q.date
        WHERE q.user_id = ? AND q.kind = 'habit' AND q.date LIKE ? AND d.trial = 0 AND q.date >= ?`,
     )
@@ -64,23 +67,29 @@ statusRoutes.get("/balance", async (c) => {
 
 /**
  * 今月の軸ごとの進み具合（試運転の日は数えない）。
- * 予備日に遅れている軸を進めた日は、その軸のできた回数に数える
+ * 予備日に遅れている軸を進めた日と、クエスト以外にやったことの記録は、その軸のできた回数に数える
  */
 export async function monthBalance(db: D1Database, userId: string, today: string) {
   const month = monthOf(today);
-  const [{ days, quotas }, questDays, user] = await Promise.all([
+  const [{ days, quotas }, questDays, user, extras] = await Promise.all([
     readMonth(db, userId, month),
     db
       .prepare("SELECT date, goal_ratio, work_axis FROM quest_days WHERE user_id = ? AND date LIKE ?")
       .bind(userId, `${month}-%`)
       .all<{ date: string; goal_ratio: number | null; work_axis: string | null }>(),
     db.prepare("SELECT start_date FROM users WHERE id = ?").bind(userId).first<{ start_date: string | null }>(),
+    db
+      .prepare("SELECT date, axis FROM extra_logs WHERE user_id = ? AND date LIKE ?")
+      .bind(userId, `${month}-%`)
+      .all<{ date: string; axis: string }>(),
   ]);
   const start = user?.start_date ?? null;
   const byDate = new Map(questDays.results.map((r) => [r.date, r]));
   const axes = axisBalance({
     quotas,
     today,
+    // クエスト以外にやったこと（試運転の日の分は数えない）
+    extras: extras.results.filter((e) => !isTrialDay(e.date, start)),
     days: days
       .filter((d) => !isTrialDay(d.date, start))
       .map((d) => ({

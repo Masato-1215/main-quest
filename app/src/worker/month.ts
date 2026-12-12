@@ -105,11 +105,18 @@ async function buildMonth(env: Env, userId: string, month: string, today: string
   const dayRows = ((lastDays?.results ?? []) as DayRow[]).filter((d) => !isTrialDay(d.date, user?.start_date ?? null));
   const hasHistory = dayRows.some((d) => d.cleared !== null);
   const { quotas } = await readMonth(db, userId, last);
+  // クエスト以外にやったことも、軸の回数に数える（試運転の日の分は数えない）
+  const { results: extraRows } = await db
+    .prepare("SELECT date, axis FROM extra_logs WHERE user_id = ? AND date LIKE ?")
+    .bind(userId, `${last}-%`)
+    .all<{ date: string; axis: string }>();
+  const extras = extraRows.filter((e) => !isTrialDay(e.date, user?.start_date ?? null));
   const numbers = hasHistory
     ? monthReview({
         month: last,
         nextMonth: month,
         quotas,
+        extras,
         days: dayRows.map((d) => ({
           date: d.date,
           axis: d.axis,

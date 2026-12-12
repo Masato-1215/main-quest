@@ -134,9 +134,14 @@ export async function readMonth(db: D1Database, userId: string, month: string) {
 }
 
 async function loadMonth(db: D1Database, userId: string, month: string, today: string) {
-  const [{ days, quotas, quotaSource }, user] = await Promise.all([
+  const [{ days, quotas, quotaSource }, user, logs] = await Promise.all([
     readMonth(db, userId, month),
     db.prepare("SELECT work_weekdays FROM users WHERE id = ?").bind(userId).first<{ work_weekdays: string }>(),
+    // クエスト以外にやったこと。作業日でない日でも、その日は作業した日として見せる
+    db
+      .prepare("SELECT date, axis FROM extra_logs WHERE user_id = ? AND date LIKE ? ORDER BY date, id")
+      .bind(userId, `${month}-%`)
+      .all<{ date: string; axis: string }>(),
   ]);
-  return { month, today, days, quotas, quotaSource, weekdays: parseWeekdays(user?.work_weekdays ?? "") };
+  return { month, today, days, quotas, quotaSource, weekdays: parseWeekdays(user?.work_weekdays ?? ""), logs: logs.results };
 }

@@ -10,6 +10,7 @@
  *
  * 判定が済んでいない日（goalRatio が null）は、まだ 0 回として数える。
  * 予備日に遅れている軸を進めた日（creditAxis）は、その軸の done にだけ足す（past には足さないので、遅れが減る）。
+ * クエスト以外にやったことの記録（extras）も、1件を1回として done に足す。今日の分もすぐ数える。
  */
 import type { LocalDate } from "./date";
 import type { Quota } from "./workdays";
@@ -34,12 +35,18 @@ export interface AxisBalance {
   lagging: boolean;
 }
 
-export function axisBalance(args: { quotas: Quota[]; days: BalanceDay[]; today: LocalDate }): AxisBalance[] {
+export function axisBalance(args: {
+  quotas: Quota[];
+  days: BalanceDay[];
+  today: LocalDate;
+  extras?: { date: LocalDate; axis: string }[];
+}): AxisBalance[] {
   return args.quotas.map((q) => {
     const mine = args.days.filter((d) => d.axis === q.axis);
     const past = mine.filter((d) => d.date < args.today);
     const credited = args.days.filter((d) => d.axis === null && d.creditAxis === q.axis && d.date < args.today);
-    const done = round1([...past, ...credited].reduce((s, d) => s + clamp01(d.goalRatio ?? 0), 0));
+    const extra = (args.extras ?? []).filter((e) => e.axis === q.axis && e.date <= args.today).length;
+    const done = round1([...past, ...credited].reduce((s, d) => s + clamp01(d.goalRatio ?? 0), 0) + extra);
     const behind = round1(Math.max(0, past.length - done));
     return {
       axis: q.axis,

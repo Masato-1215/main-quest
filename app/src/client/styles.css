@@ -265,7 +265,7 @@ button.link {
 
 .calendar {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
 }
 .weekday {
@@ -713,4 +713,77 @@ button.redo {
 /* 完了しても、左の線は軸の色のまま */
 .quest.done {
   border-left-color: var(--axis, var(--glow-soft));
+}
+
+/* クエスト以外にやったことの記録 */
+.log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.log-list li {
+  border-left: 3px solid var(--axis, var(--glow-soft));
+  padding: 6px 0 6px 10px;
+}
+button.link.log-row {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  width: 100%;
+  min-width: 0;
+}
+.log-axis {
+  color: var(--axis, var(--glow));
+  white-space: nowrap;
+}
+.log-memo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.log-edit {
+  margin-top: 8px;
+}
+.log-edit input {
+  font-size: 16px;
+}
+.log-edit input[type="number"] {
+  flex: 0 0 4.5em;
+}
+.log-edit button {
+  flex: none;
+  padding: 10px 12px;
+  letter-spacing: 0.05em;
+}
+.log-pick {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.log-pick button {
+  border-color: var(--axis, var(--glow-soft));
+  color: var(--axis, var(--glow));
+  letter-spacing: 0.05em;
+  padding: 14px 0;
+}
+.log-pick button.done {
+  background: var(--axis);
+  color: var(--bg);
+  opacity: 0.5;
+}
+/* カレンダーで、クエスト以外にやったことがある日の点（軸の色） */
+.log-dots {
+  display: flex;
+  gap: 3px;
+  justify-content: center;
+}
+.log-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--axis);
 }
