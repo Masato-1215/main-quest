@@ -1,3 +1,4 @@
+import { LOG_AXES } from "@main-quest/core";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
 import { Window } from "../Window";
@@ -46,6 +47,7 @@ export function Quests() {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const [last, setLast] = useState<Last | null>(null);
+  const [todayDate, setTodayDate] = useState<string | null>(null);
   /** タップしてサーバーの返事を待っている間の、完了・未完了の表示（押した瞬間に変えるため） */
   const [pending, setPending] = useState<Record<number, boolean>>({});
   /** 同じクエストを続けて押したとき、送る順番を守るための列 */
@@ -53,10 +55,11 @@ export function Quests() {
 
   async function reload() {
     const [t, y] = await Promise.all([
-      api<{ day: Day | null; last: Last | null }>("/quests/today"),
+      api<{ today: string; day: Day | null; last: Last | null }>("/quests/today"),
       api<{ day: Day | null }>("/quests/yesterday"),
     ]);
     setToday(t.day);
+    setTodayDate(t.today);
     setLast(t.last);
     // 判定が済んだ昨日は、もう報告できないので切り替えを出さない
     setYesterday(y.day && !y.day.judged && y.day.quests.length > 0 ? y.day : null);
@@ -195,6 +198,9 @@ export function Quests() {
           </>
         )}
       </Window>
+      {(day?.date ?? todayDate) && (
+        <ExtraLogs key={day?.date ?? todayDate} date={(day?.date ?? todayDate)!} closed={day?.judged ?? false} />
+      )}
     </>
   );
 }
@@ -262,6 +268,143 @@ function QuestNote({ quest, day, onSaved }: { quest: Quest; day: Day; onSaved: (
         </div>
       )}
       {note && <p className="system-line warn">{note}</p>}
+    </div>
+  );
+}
+
+interface Log {
+  id: number;
+  date: string;
+  axis: string;
+  minutes: number | null;
+  memo: string | null;
+}
+
+const labelOf = (axis: string) => LOG_AXES.find((a) => a.axis === axis)?.label ?? axis;
+
+/**
+ * クエスト以外にやったことの記録。軸を1つ押すだけで記録できる（時間とメモは、記録をタップして任意で）。
+ * 今月の進捗の回数にすぐ数え、経験値は翌朝の判定で足す
+ */
+function ExtraLogs({ date, closed }: { date: string; closed: boolean }) {
+  const [logs, setLogs] = useState<Log[]>([]);
+  const [picking, setPicking] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null);
+
+  async function load() {
+    const r = await api<{ logs: Log[] }>(`/logs?date=${date}`);
+    setLogs(r.logs);
+  }
+  useEffect(() => {
+    load().catch(() => {});
+  }, [date]);
+
+  /** 押した瞬間に表示し、裏で保存する */
+  async function add(axis: string) {
+    setPicking(false);
+    setLogs((ls) => [...ls, { id: -Date.now(), date, axis, minutes: null, memo: null }]);
+    try {
+      setLogs((await api<{ logs: Log[] }>("/logs", { body: { date, axis } })).logs);
+    } catch {
+      await load().catch(() => {});
+    }
+  }
+
+  return (
+    <>
+      {logs.length > 0 && (
+        <ul className="log-list">
+          {logs.map((l) => (
+            <li key={l.id} style={{ "--axis": axisColor(l.axis) } as React.CSSProperties}>
+              <button type="button" className="link log-row" onClick={() => !closed && l.id > 0 && setEditing(editing === l.id ? null : l.id)}>
+                <span className="log-axis">＋{labelOf(l.axis)}</span>
+                {l.minutes !== null && <span>{l.minutes}分</span>}
+                {l.memo && <span className="muted log-memo">{l.memo}</span>}
+              </button>
+              {editing === l.id && (
+                <LogEdit
+                  log={l}
+                  onDone={(next) => {
+                    setEditing(null);
+                    if (next) setLogs(next);
+                  }}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {!closed &&
+        (picking ? (
+          <div className="log-pick">
+            {LOG_AXES.map((a) => {
+              const done = logs.some((l) => l.axis === a.axis);
+              return (
+                <button
+                  key={a.axis}
+                  type="button"
+                  className={done ? "done" : ""}
+                  style={{ "--axis": axisColor(a.axis) } as React.CSSProperties}
+                  onClick={() => add(a.axis)}
+                  disabled={done}
+                >
+                  {a.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <button type="button" className="secondary wide" onClick={() => setPicking(true)}>
+            やったことを記録
+          </button>
+        ))}
+    </>
+  );
+}
+
+/** 記録の時間とメモ（任意）と、取り消し */
+function LogEdit({ log, onDone }: { log: Log; onDone: (logs: Log[] | null) => void }) {
+  const [minutes, setMinutes] = useState(log.minutes?.toString() ?? "");
+  const [memo, setMemo] = useState(log.memo ?? "");
+  const [busy, setBusy] = useState(false);
+  const n = Number(minutes);
+  const valid = minutes.trim() === "" || (Number.isFinite(n) && n >= 0);
+
+  async function run(call: Promise<{ logs: Log[] }>) {
+    setBusy(true);
+    try {
+      onDone((await call).logs);
+    } catch {
+      onDone(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="row log-edit">
+      <input
+        type="number"
+        inputMode="decimal"
+        min={0}
+        value={minutes}
+        onChange={(e) => setMinutes(e.target.value)}
+        placeholder="分"
+        aria-label="かけた時間（分）"
+      />
+      <input type="text" value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="メモ" aria-label="メモ" />
+      <button
+        type="button"
+        disabled={busy || !valid}
+        onClick={() =>
+          run(api(`/logs/${log.id}`, { method: "PUT", body: { minutes: minutes.trim() === "" ? null : n, memo } }))
+        }
+      >
+        保存
+      </button>
+      <button type="button" className="secondary" disabled={busy} onClick={() => run(api(`/logs/${log.id}`, { method: "DELETE" }))}>
+        取消
+      </button>
     </div>
   );
 }

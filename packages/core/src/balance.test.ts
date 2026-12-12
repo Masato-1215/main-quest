@@ -42,4 +42,18 @@ describe("axisBalance", () => {
     });
     expect(w).toMatchObject({ past: 1, done: 1, behind: 0 });
   });
+
+  it("クエスト以外の記録は、1件1回として今日の分もすぐ数える", () => {
+    const [w] = axisBalance({
+      quotas,
+      today: "2026-12-13",
+      days: [{ date: "2026-12-11", axis: "作家", goalRatio: 0 }],
+      extras: [
+        { date: "2026-12-12", axis: "作家" },
+        { date: "2026-12-13", axis: "作家" },
+        { date: "2026-12-14", axis: "作家" },
+      ],
+    });
+    expect(w).toMatchObject({ past: 1, done: 2, behind: 0 });
+  });
 });

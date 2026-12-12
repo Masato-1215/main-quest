@@ -23,13 +23,20 @@ export interface MonthReview {
 }
 
 /** month の全部の日（月末まで）を過ぎたものとして、軸ごとの進み具合と月の合計を出す */
-export function monthReview(args: { month: string; nextMonth: string; quotas: Quota[]; days: ReviewDay[] }): MonthReview {
+export function monthReview(args: {
+  month: string;
+  nextMonth: string;
+  quotas: Quota[];
+  days: ReviewDay[];
+  /** クエスト以外にやったことの記録 */
+  extras?: { date: LocalDate; axis: string }[];
+}): MonthReview {
   const days = args.days.filter((d) => d.date.startsWith(args.month));
   const judged = days.filter((d) => d.cleared !== null);
   const today: LocalDate = firstDayOf(args.nextMonth);
   return {
     month: args.month,
-    axes: axisBalance({ quotas: args.quotas, days, today }),
+    axes: axisBalance({ quotas: args.quotas, days, today, extras: (args.extras ?? []).filter((e) => e.date.startsWith(args.month)) }),
     judgedDays: judged.length,
     clearedDays: judged.filter((d) => d.cleared).length,
     xpTotal: judged.reduce((s, d) => s + (d.xpDelta ?? 0), 0),

@@ -18,6 +18,8 @@ export const RULES = {
   levelStep: 100,
   /** 作業日の目標クエストの長さ（分）。2026-12-11：本人の希望で60分 */
   goalMinutes: 60,
+  /** クエスト以外にやったことを記録したときの経験値（作業の軸・英語などの習慣の軸） */
+  extraXp: { work: 30, habit: 10 },
   /** 数字の入っていない習慣の、1日の目標（1回やる） */
   habitDefault: { target: 1, unit: "回" },
 } as const;

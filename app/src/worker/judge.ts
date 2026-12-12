@@ -59,10 +59,13 @@ export async function settle(db: D1Database, userId: string, today: string): Pro
         .run();
       continue;
     }
-    const [questRows, reportRows] = await db.batch([
+    const [questRows, reportRows, extraRows] = await db.batch([
       db.prepare("SELECT id, kind, target, stats_json FROM quests WHERE user_id = ? AND date = ?").bind(userId, date),
       db.prepare("SELECT quest_id, actual FROM reports WHERE user_id = ? AND date = ?").bind(userId, date),
+      db.prepare("SELECT axis FROM extra_logs WHERE user_id = ? AND date = ?").bind(userId, date),
     ]);
+    // クエスト以外にやったこと。経験値を足すだけで、達成・罰には関わらない
+    const extras = (extraRows?.results ?? []) as { axis: string }[];
     const quests: Quest[] = ((questRows?.results ?? []) as { id: number; kind: QuestKind; target: number; stats_json: string }[]).map(
       (q) => ({ id: String(q.id), kind: q.kind, target: q.target, stats: JSON.parse(q.stats_json) as StatKey[] }),
     );
@@ -71,7 +74,7 @@ export async function settle(db: D1Database, userId: string, today: string): Pro
       actual: r.actual,
     }));
 
-    const r = applyDay({ state, day: date, nextDay: nextDate(date), quests, reports });
+    const r = applyDay({ state, day: date, nextDay: nextDate(date), quests, reports, extras });
     const goalIds = new Set(quests.filter((q) => q.kind === "goal").map((q) => q.id));
     const goalJudged = r.judgement.quests.filter((j) => goalIds.has(j.questId));
     const goalRatio = goalJudged.length === 0 ? null : goalJudged.reduce((s, j) => s + j.ratio, 0) / goalJudged.length;
@@ -93,6 +96,7 @@ export async function settle(db: D1Database, userId: string, today: string): Pro
         r.penaltyNext,
         JSON.stringify({
           earned: r.xp.earned,
+          extra: r.extraEarned,
           lost: r.xp.lost,
           statGains: r.xp.statGains,
           levelBefore: r.levelBefore,

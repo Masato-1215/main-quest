@@ -5,10 +5,12 @@
  *   1. judgeDay     … 前日のクエストごとの達成度と、その日が達成か未達成かを決める
  *   2. dayXp        … もらえる経験値と、未達成なら減る経験値を出す
  *   3. nextPenalty  … 翌日に積む罰クエストの数を決める（月が変わったら 0 に戻す）
- *   4. applyDay     … 1〜3 をまとめて、プレイヤーの状態（経験値・能力値）を更新する
+ *   4. applyDay     … 1〜3 をまとめて、プレイヤーの状態（経験値・能力値）を更新する。
+ *                     クエスト以外にやったこと（extras）の経験値もここで足す（達成・罰には関わらない）
  *
  * どの関数も、渡された値だけから結果を作る（DB・AI・時計を見ない）。
  */
+import { extraXp } from "./axes";
 import { monthOf, type LocalDate } from "./date";
 import { RULES } from "./rules";
 
@@ -152,6 +154,8 @@ export interface DayResult {
   levelBefore: number;
   levelAfter: number;
   penaltyNext: number;
+  /** クエスト以外にやったことでもらった経験値 */
+  extraEarned: number;
 }
 
 export function applyDay(args: {
@@ -160,17 +164,20 @@ export function applyDay(args: {
   nextDay: LocalDate;
   quests: Quest[];
   reports: Report[];
+  /** クエスト以外にやったこと（自分で記録した作業） */
+  extras?: { axis: string }[];
 }): DayResult {
   const judgement = judgeDay(args.quests, args.reports);
   const xp = dayXp(args.quests, judgement);
+  const extra = extraXp(args.extras ?? []);
   const penaltyToday = args.quests.filter((q) => q.kind === "penalty").length;
 
   // 経験値は 0 より下がらない。能力値は下がらない（積み上げた力は消えない）
   const after: PlayerState = {
-    xp: Math.max(0, args.state.xp + xp.earned - xp.lost),
+    xp: Math.max(0, args.state.xp + xp.earned + extra.earned - xp.lost),
     stats: { ...args.state.stats },
   };
-  for (const s of STAT_KEYS) after.stats[s] += xp.statGains[s];
+  for (const s of STAT_KEYS) after.stats[s] += xp.statGains[s] + extra.statGains[s];
 
   return {
     judgement,
@@ -181,6 +188,7 @@ export function applyDay(args: {
     levelBefore: levelOf(args.state.xp),
     levelAfter: levelOf(after.xp),
     penaltyNext: nextPenalty({ day: args.day, nextDay: args.nextDay, cleared: judgement.cleared, penaltyToday }),
+    extraEarned: extra.earned,
   };
 }
 

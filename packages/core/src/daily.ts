@@ -9,6 +9,7 @@
  *
  * どのクエストにも、紐づく今月の目標の名前（goalTitle）を付けて、画面に小さく出す。
  */
+import { statsOfAxis } from "./axes";
 import type { AxisBalance } from "./balance";
 import type { QuestKind, StatKey } from "./progress";
 import { RULES } from "./rules";
@@ -27,16 +28,6 @@ export interface QuestDraft {
 
 /** 予備日で、遅れている軸がないとき */
 export const SPARE = "予備";
-
-/** 軸ごとに、ふつう伸びる能力値 */
-const AXIS_STATS: Record<string, StatKey[]> = {
-  作家: ["creativity"],
-  個人開発: ["creativity"],
-  本業: ["intellect"],
-  英語: ["intellect", "charm"],
-  筋トレ: ["vitality"],
-  読書: ["intellect"],
-};
 
 /** 目標クエストの「何をやるか」。本業の夜の枠は資格の勉強に使う決まり */
 const AXIS_TASK: Record<string, string> = {
@@ -78,7 +69,7 @@ export function dailyQuests(args: {
       target: RULES.goalMinutes,
       unit: "分",
       reason: "",
-      stats: AXIS_STATS[axis] ?? ["creativity"],
+      stats: statsOfAxis(axis, ["creativity"]),
       goalTitle: spare ? null : goalOf(axis),
     });
   }
@@ -90,7 +81,7 @@ export function dailyQuests(args: {
       axis,
       ...habitQuest(habit.name),
       reason: "",
-      stats: AXIS_STATS[axis] ?? ["endurance"],
+      stats: statsOfAxis(axis, ["endurance"]),
       goalTitle: goalOf(axis) ?? habit.goalText,
     });
   }
