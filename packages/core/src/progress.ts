@@ -3,7 +3,8 @@
  *
  * 1日の流れ（毎朝、前日の分をまとめて計算する）：
  *   1. judgeDay     … 前日のクエストごとの達成度と、その日が達成か未達成かを決める
- *   2. dayXp        … もらえる経験値と、未達成なら減る経験値を出す
+ *                     （2026-12-14 から：少しでもやったクエストは達成扱い。0 のクエストがあれば未達成）
+ *   2. dayXp        … もらえる経験値（やった量に比例、最大 RULES.maxXpRatio 倍）と、未達成なら減る経験値を出す
  *   3. nextPenalty  … 翌日に積む罰クエストの数を決める（月が変わったら 0 に戻す）
  *   4. applyDay     … 1〜3 をまとめて、プレイヤーの状態（経験値・能力値）を更新する。
  *                     クエスト以外にやったこと（extras）の経験値もここで足す（達成・罰には関わらない）
@@ -60,15 +61,17 @@ export const NEW_PLAYER: PlayerState = {
 
 export interface QuestJudgement {
   questId: string;
-  /** 達成度（0〜1）。目標より多くできても 1 で止める */
+  /** 達成度（0〜1）。目標より多くできても 1 で止める。その日の達成度と軸の進み具合に使う */
   ratio: number;
+  /** 経験値の倍率（0〜RULES.maxXpRatio）。15分/30分なら 0.5、45分/30分なら 1.5 */
+  xpRatio: number;
 }
 
 export interface DayJudgement {
   quests: QuestJudgement[];
   /** その日の達成度（クエストの達成度の平均。クエストがなければ 1） */
   ratio: number;
-  /** 全部のクエストを達成したか */
+  /** 0 のクエストが1つもないか（少しでもやれば、そのクエストは達成扱い） */
   cleared: boolean;
 }
 
@@ -78,17 +81,17 @@ export function judgeDay(quests: Quest[], reports: Report[]): DayJudgement {
     const actual = reports
       .filter((r) => r.questId === q.id)
       .reduce((sum, r) => sum + Math.max(0, r.actual), 0);
-    const ratio = q.target <= 0 ? 1 : Math.min(1, actual / q.target);
-    return { questId: q.id, ratio };
+    const raw = q.target <= 0 ? 1 : actual / q.target;
+    return { questId: q.id, ratio: Math.min(1, raw), xpRatio: Math.min(RULES.maxXpRatio, raw) };
   });
   const ratio = judged.length === 0 ? 1 : judged.reduce((s, j) => s + j.ratio, 0) / judged.length;
-  return { quests: judged, ratio, cleared: judged.every((j) => j.ratio >= 1) };
+  return { quests: judged, ratio, cleared: judged.every((j) => j.ratio > 0) };
 }
 
 // ---- 2. 経験値 ----
 
 export interface DayXp {
-  /** クエストでもらえた経験値（途中までなら、その割合だけ） */
+  /** クエストでもらえた経験値（やった量に比例。途中までなら少なく、多くやれば最大2倍） */
   earned: number;
   /** 未達成で減る経験値（達成度が高いほど小さい）。達成なら 0 */
   lost: number;
@@ -101,8 +104,8 @@ export function dayXp(quests: Quest[], judgement: DayJudgement): DayXp {
   let earned = 0;
 
   for (const quest of quests) {
-    const ratio = judgement.quests.find((j) => j.questId === quest.id)?.ratio ?? 0;
-    const xp = Math.floor(RULES.questXp[quest.kind] * ratio);
+    const xpRatio = judgement.quests.find((j) => j.questId === quest.id)?.xpRatio ?? 0;
+    const xp = Math.floor(RULES.questXp[quest.kind] * xpRatio);
     earned += xp;
 
     // 能力値：もらえた経験値を、そのクエストが伸ばす能力値で分ける

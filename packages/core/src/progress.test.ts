@@ -25,17 +25,22 @@ describe("judgeDay", () => {
     expect(j.ratio).toBe(1);
   });
 
-  it("途中までなら、その割合が達成度になる（目標以上は 1 で止める）", () => {
+  it("途中までなら、その割合が達成度（目標以上は 1 で止める）。経験値の倍率は最大2倍まで伸びる", () => {
     const j = judgeDay([write, english], [
       { questId: "w", actual: 1 },
       { questId: "e", actual: 45 },
     ]);
     expect(j.quests).toEqual([
-      { questId: "w", ratio: 0.5 },
-      { questId: "e", ratio: 1 },
+      { questId: "w", ratio: 0.5, xpRatio: 0.5 },
+      { questId: "e", ratio: 1, xpRatio: 1.5 },
     ]);
     expect(j.ratio).toBe(0.75);
-    expect(j.cleared).toBe(false);
+    expect(judgeDay([english], [{ questId: "e", actual: 120 }]).quests[0]?.xpRatio).toBe(2);
+  });
+
+  it("少しでもやったクエストは達成扱い。0 のクエストが1つでもあれば未達成", () => {
+    expect(judgeDay([write, english], [{ questId: "w", actual: 0.5 }, { questId: "e", actual: 5 }]).cleared).toBe(true);
+    expect(judgeDay([write, english], [{ questId: "w", actual: 2 }]).cleared).toBe(false);
   });
 
   it("報告がないクエストは 0。同じクエストの報告は足し合わせる", () => {
@@ -44,8 +49,8 @@ describe("judgeDay", () => {
       { questId: "w", actual: 1 },
     ]);
     expect(j.quests).toEqual([
-      { questId: "w", ratio: 1 },
-      { questId: "e", ratio: 0 },
+      { questId: "w", ratio: 1, xpRatio: 1 },
+      { questId: "e", ratio: 0, xpRatio: 0 },
     ]);
   });
 });
@@ -61,13 +66,21 @@ describe("dayXp", () => {
     expect(xp.lost).toBe(0);
   });
 
-  it("7割できた日は、何もしなかった日より減る経験値が少ない", () => {
-    const quests = [write];
-    const seventy = dayXp(quests, judgeDay(quests, [{ questId: "w", actual: 1.4 }]));
+  it("経験値はやった量に比例する。半分なら半分、多くやれば増える（最大2倍）。少しでもやれば減らない", () => {
+    const quests = [english];
+    const half = dayXp(quests, judgeDay(quests, [{ questId: "e", actual: 15 }]));
+    const more = dayXp(quests, judgeDay(quests, [{ questId: "e", actual: 45 }]));
+    const max = dayXp(quests, judgeDay(quests, [{ questId: "e", actual: 300 }]));
+    expect([half.earned, more.earned, max.earned]).toEqual([5, 15, 20]);
+    expect(half.lost).toBe(0);
+  });
+
+  it("0 のクエストがある日は、全体の達成度が高いほど減る経験値が少ない", () => {
+    const quests = [write, english];
+    const some = dayXp(quests, judgeDay(quests, [{ questId: "e", actual: 30 }]));
     const nothing = dayXp(quests, judgeDay(quests, []));
-    expect(seventy.lost).toBe(15); // 50 × 0.3
+    expect(some.lost).toBe(25); // 50 × (1 − 0.5)
     expect(nothing.lost).toBe(50);
-    expect(seventy.earned).toBe(21); // 30 × 0.7
   });
 
   it("能力値は、もらえた経験値をそのクエストの能力値で分ける。習慣には忍耐力が必ず入る", () => {

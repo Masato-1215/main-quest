@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dailyQuests, habitQuest, SPARE, spareAxis, tapAmount } from "./daily";
+import { amountStep, clampAmount, dailyQuests, habitQuest, SPARE, spareAxis, tapAmount } from "./daily";
 import { RULES } from "./rules";
 
 const monthGoals = [
@@ -76,5 +76,19 @@ describe("tapAmount", () => {
     expect(tapAmount(30, 0)).toBe(30);
     expect(tapAmount(120, 45)).toBe(75);
     expect(tapAmount(30, 40)).toBe(0);
+  });
+});
+
+describe("amountStep・clampAmount", () => {
+  it("分は目標60分以上で15分刻み、短ければ5分刻み。ほかの単位は1", () => {
+    expect(amountStep(60, "分")).toBe(15);
+    expect(amountStep(30, "分")).toBe(5);
+    expect(amountStep(3, "行")).toBe(1);
+  });
+  it("0 から目標の2倍までに収める", () => {
+    expect(clampAmount(-5, 30)).toBe(0);
+    expect(clampAmount(45, 30)).toBe(45);
+    expect(clampAmount(90, 30)).toBe(60);
+    expect(clampAmount(Number.NaN, 30)).toBe(0);
   });
 });
