@@ -5,10 +5,11 @@
  * - POST /quests/today    … 前日までを判定し、今日のクエストを作る（もうあれば、作り直さずにそれを返す）
  * - POST /quests/today/redo … 空の日・ルールで作って記録前の日だけ、作り直す
  * - POST /quests/:id/done … ワンタップで完了（done: false で取り消し）
+ * - POST /quests/:id/amount … やった量をそのまま決める（−／＋ボタン。ワンタップの完了もこれで目標の数にする）
  *
  * クエストは1日1回、AI を使わずルール（core の dailyQuests）で作る。利用者は断ったり差し替えたりできない。
  */
-import { canRedoQuests, dailyQuests, monthOf, SPARE, spareAxis, tapAmount, type StatKey } from "@main-quest/core";
+import { canRedoQuests, clampAmount, dailyQuests, monthOf, SPARE, spareAxis, tapAmount, type StatKey } from "@main-quest/core";
 import { Hono } from "hono";
 import { monthCostJpy } from "./ai/client";
 import { BUDGET, budgetState, JPY_PER_USD } from "./ai/pricing";
@@ -110,6 +111,40 @@ questRoutes.post("/quests/:id/done", async (c) => {
   } else {
     await db.prepare("DELETE FROM reports WHERE user_id = ? AND quest_id = ? AND source = 'tap'").bind(userId, id).run();
   }
+  return c.json({ date: quest.date, day: await loadDay(db, userId, quest.date) });
+});
+
+/**
+ * やった量を決める。数字やメモの記録の数は 0 にして（メモは残す）、この量を1件の記録として置き直す。
+ * 量は 0〜目標の2倍に収める。判定は翌朝、この量から行う
+ */
+questRoutes.post("/quests/:id/amount", async (c) => {
+  const userId = c.get("userId");
+  const db = c.env.DB;
+  const id = Number(c.req.param("id"));
+  const body = await c.req.json<{ actual?: unknown }>().catch(() => ({ actual: undefined }));
+  if (!Number.isInteger(id) || typeof body.actual !== "number" || !Number.isFinite(body.actual)) {
+    return c.json({ error: "invalid_body" }, 400);
+  }
+  const quest = await db
+    .prepare("SELECT date, target FROM quests WHERE id = ? AND user_id = ?")
+    .bind(id, userId)
+    .first<{ date: string; target: number }>();
+  if (!quest) return c.json({ error: "not_found" }, 404);
+  if (!(await isOpen(db, userId, c.env.TIME_ZONE, quest.date))) return c.json({ error: "closed" }, 400);
+
+  const amount = clampAmount(body.actual, quest.target);
+  await db.batch([
+    db.prepare("UPDATE reports SET actual = 0 WHERE user_id = ? AND quest_id = ? AND source <> 'tap'").bind(userId, id),
+    db.prepare("DELETE FROM reports WHERE user_id = ? AND quest_id = ? AND source = 'tap'").bind(userId, id),
+    ...(amount > 0
+      ? [
+          db
+            .prepare("INSERT INTO reports (user_id, quest_id, date, actual, source) VALUES (?, ?, ?, ?, 'tap')")
+            .bind(userId, id, quest.date, amount),
+        ]
+      : []),
+  ]);
   return c.json({ date: quest.date, day: await loadDay(db, userId, quest.date) });
 });
 

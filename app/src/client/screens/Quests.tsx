@@ -1,4 +1,4 @@
-import { LOG_AXES } from "@main-quest/core";
+import { amountStep, clampAmount, LOG_AXES, RULES } from "@main-quest/core";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
 import { Window } from "../Window";
@@ -48,8 +48,8 @@ export function Quests() {
   const [open, setOpen] = useState<number | null>(null);
   const [last, setLast] = useState<Last | null>(null);
   const [todayDate, setTodayDate] = useState<string | null>(null);
-  /** タップしてサーバーの返事を待っている間の、完了・未完了の表示（押した瞬間に変えるため） */
-  const [pending, setPending] = useState<Record<number, boolean>>({});
+  /** タップしてサーバーの返事を待っている間の、やった量の表示（押した瞬間に変えるため） */
+  const [pending, setPending] = useState<Record<number, number>>({});
   /** 同じクエストを続けて押したとき、送る順番を守るための列 */
   const queues = useRef(new Map<number, Promise<unknown>>());
 
@@ -94,16 +94,15 @@ export function Quests() {
   }
 
   /**
-   * ワンタップの完了・取り消し。押した瞬間に表示を変え、裏でサーバーに送る。
+   * やった量を決める（ワンタップの完了と −／＋）。押した瞬間に表示を変え、裏でサーバーに送る。
    * 返事が来たら、その日の内容で数字を正しく直す。失敗したら読み直して元に戻す
    */
-  function tap(q: Quest, isToday: boolean) {
-    const done = !(pending[q.id] ?? q.actual >= q.target);
-    setPending((p) => ({ ...p, [q.id]: done }));
+  function setAmount(q: Quest, amount: number, isToday: boolean) {
+    setPending((p) => ({ ...p, [q.id]: amount }));
     const prev = queues.current.get(q.id) ?? Promise.resolve();
     const next = prev.then(async () => {
       try {
-        const r = await api<{ day: Day | null }>(`/quests/${q.id}/done`, { body: { done } });
+        const r = await api<{ day: Day | null }>(`/quests/${q.id}/amount`, { body: { actual: amount } });
         if (queues.current.get(q.id) !== next) return; // まだ後の操作が控えている
         if (r.day && isToday) setToday(r.day);
         else if (r.day) setYesterday(r.day);
@@ -116,6 +115,18 @@ export function Quests() {
       }
     });
     queues.current.set(q.id, next);
+  }
+
+  /** ワンタップ：目標まで届いていなければ満額に、届いていれば 0 に戻す */
+  function tap(q: Quest, isToday: boolean) {
+    const current = pending[q.id] ?? q.actual;
+    setAmount(q, current >= q.target ? 0 : Math.max(current, q.target), isToday);
+  }
+
+  /** −／＋：決まった幅で増やしたり減らしたりする（0〜目標の2倍） */
+  function step(q: Quest, sign: 1 | -1, isToday: boolean) {
+    const current = pending[q.id] ?? q.actual;
+    setAmount(q, clampAmount(current + sign * amountStep(q.target, q.unit), q.target), isToday);
   }
 
   if (today === undefined) return null;
@@ -148,20 +159,26 @@ export function Quests() {
             <p className="system-line">{day.message}</p>
             <ul className="quest-list">
               {day.quests.map((q) => {
-                const done = pending[q.id] ?? q.actual >= q.target;
-                // 返事を待つ間の数字：完了なら目標の数、取り消しならタップ前の記録のまま
-                const shown = pending[q.id] === true ? Math.max(q.actual, q.target) : q.actual;
+                const shown = pending[q.id] ?? q.actual;
+                const done = shown >= q.target;
+                const isToday = day === today;
                 return (
                   <li
                     key={q.id}
                     className={`quest ${q.kind}${done ? " done" : ""}`}
-                    style={{ "--axis": axisColor(q.axis) } as React.CSSProperties}
+                    style={
+                      {
+                        "--axis": axisColor(q.axis),
+                        // 途中までの量は、丸の縁の色の割合で見せる
+                        "--progress": `${Math.min(100, (shown / q.target) * 100)}%`,
+                      } as React.CSSProperties
+                    }
                   >
                     <div className="quest-row">
                       <button
                         type="button"
-                        className="check"
-                        onClick={() => tap(q, day === today)}
+                        className={`check${!done && shown > 0 ? " partial" : ""}`}
+                        onClick={() => tap(q, isToday)}
                         disabled={day.judged}
                         aria-label={done ? `${q.title}の完了を取り消す` : `${q.title}を完了`}
                         aria-pressed={done}
@@ -179,10 +196,27 @@ export function Quests() {
                           {q.goal_title && <> · {q.goal_title}</>}
                         </span>
                       </button>
-                      <span className="quest-target">
-                        {shown}/{q.target}
-                        {q.unit}
-                      </span>
+                      <div className="quest-amount">
+                        <span className={`quest-target${shown > q.target ? " over" : ""}`}>
+                          {shown}/{q.target}
+                          {q.unit}
+                        </span>
+                        {!day.judged && (
+                          <span className="stepper">
+                            <button type="button" onClick={() => step(q, -1, isToday)} disabled={shown <= 0} aria-label={`${q.title}を減らす`}>
+                              −
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => step(q, 1, isToday)}
+                              disabled={shown >= q.target * RULES.maxXpRatio}
+                              aria-label={`${q.title}を増やす`}
+                            >
+                              ＋
+                            </button>
+                          </span>
+                        )}
+                      </div>
                     </div>
                     {open === q.id && <QuestNote quest={q} day={day} onSaved={reload} />}
                   </li>
@@ -219,23 +253,17 @@ function Verdict({ last }: { last: Last }) {
   );
 }
 
-/** 途中までの数とメモ（任意）。数は今までの記録に足す */
+/** メモ（任意）。やった量は −／＋ で直す */
 function QuestNote({ quest, day, onSaved }: { quest: Quest; day: Day; onSaved: () => Promise<void> }) {
-  const [amount, setAmount] = useState("");
   const [memo, setMemo] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
-  const n = Number(amount);
-  const valid = (amount.trim() === "" || (Number.isFinite(n) && n >= 0)) && (amount.trim() !== "" || memo.trim() !== "");
 
   async function save() {
     setBusy(true);
     setNote("");
     try {
-      await api("/reports", {
-        body: { date: day.date, entries: [{ quest_id: quest.id, actual: amount.trim() === "" ? 0 : n, memo }] },
-      });
-      setAmount("");
+      await api("/reports", { body: { date: day.date, entries: [{ quest_id: quest.id, actual: 0, memo }] } });
       setMemo("");
       await onSaved();
     } catch (err) {
@@ -251,18 +279,8 @@ function QuestNote({ quest, day, onSaved }: { quest: Quest; day: Day; onSaved: (
       {quest.memo && <p className="quest-memo">メモ：{quest.memo}</p>}
       {!day.judged && (
         <div className="row">
-          <input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="any"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            placeholder={`＋${quest.unit}`}
-            aria-label={`${quest.title}の途中までの数`}
-          />
           <input type="text" value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="メモ" aria-label={`${quest.title}のメモ`} />
-          <button type="button" onClick={save} disabled={busy || !valid}>
+          <button type="button" onClick={save} disabled={busy || memo.trim() === ""}>
             記録
           </button>
         </div>

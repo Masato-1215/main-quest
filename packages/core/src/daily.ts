@@ -122,3 +122,15 @@ export function spareAxis(balance: AxisBalance[]): string | null {
 export function tapAmount(target: number, actual: number): number {
   return Math.max(0, target - Math.max(0, actual));
 }
+
+/** −／＋で動かす幅。分なら、目標が60分以上で15分、それより短ければ5分。ほかの単位は1 */
+export function amountStep(target: number, unit: string): number {
+  if (unit !== "分") return 1;
+  return target >= 60 ? 15 : 5;
+}
+
+/** 記録できる量。0 から、経験値が増える上限（目標 × RULES.maxXpRatio）まで */
+export function clampAmount(value: number, target: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(Math.max(0, value), target * RULES.maxXpRatio);
+}
