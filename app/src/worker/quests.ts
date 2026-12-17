@@ -9,7 +9,7 @@
  *
  * クエストは1日1回、AI を使わずルール（core の dailyQuests）で作る。利用者は断ったり差し替えたりできない。
  */
-import { canRedoQuests, clampAmount, dailyQuests, monthOf, SPARE, spareAxis, tapAmount, type StatKey } from "@main-quest/core";
+import { canRedoQuests, clampAmount, dailyQuests, isTrialDay, monthOf, SPARE, spareAxis, tapAmount, type StatKey } from "@main-quest/core";
 import { Hono } from "hono";
 import { monthCostJpy } from "./ai/client";
 import { BUDGET, budgetState, JPY_PER_USD } from "./ai/pricing";
@@ -172,8 +172,12 @@ export async function createDay(env: Env, userId: string, today: string) {
     monthGoals: ctx.monthGoals,
     penaltyCount: ctx.penaltyCount,
   });
-  const message =
-    ctx.penaltyCount > 0 ? "前日のクエストは未達成です。ペナルティを適用します。" : "本日のクエストが届きました。";
+  const user = await db.prepare("SELECT start_date FROM users WHERE id = ?").bind(userId).first<{ start_date: string | null }>();
+  const message = isTrialDay(today, user?.start_date ?? null)
+    ? `試運転中です。記録は経験値・判定・ペナルティに反映されません（本番は ${user?.start_date} から）。`
+    : ctx.penaltyCount > 0
+      ? "前日のクエストは未達成です。ペナルティを適用します。"
+      : "本日のクエストが届きました。";
 
   await db.batch([
     db
