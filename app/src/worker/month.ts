@@ -136,7 +136,8 @@ async function buildMonth(env: Env, userId: string, month: string, today: string
   const cost = await monthCostJpy(db, userId, month, JPY_PER_USD);
 
   let out: MonthOutput | null = null;
-  if (budgetState(cost.jpy) !== "over") {
+  // キーが未登録なら AI を呼ばずに決まった形にする（月の切り替えもクエストも止めない）
+  if (env.ANTHROPIC_API_KEY && budgetState(cost.jpy) !== "over") {
     try {
       out = await callStructured({
         env,
